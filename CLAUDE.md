@@ -1,0 +1,42 @@
+# Home Training - notes for Claude Code
+
+Zero-dependency web app: plain HTML/CSS/JS, no build step, no framework. Keep it that way unless asked.
+
+## Hosting
+Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. Pushing to `main` updates the live site. Never commit a Supabase secret or `service_role` key; only the publishable key belongs in `js/config.js`.
+
+## Commands
+- `npm test` - runs `node --test` (generator rules + fake-DOM UI smoke test). Run after any change.
+- `npm start` - static server on http://localhost:5173. `index.html` also works opened directly.
+
+## Code map
+- `js/exercises.js` - exercise library + EQUIPMENT / LIMITATIONS / GOALS lists. One `e(...)` line per exercise.
+- `js/howto.js` - how-to content per exercise id (`muscles`, `steps`, `watch`). A test fails if an exercise has no entry.
+- `js/generator.js` - pure logic (no DOM). `analyze(profile, program, logs, {bodyweight})` reviews a profile's logs and returns per-exercise suggestions, notes and `keep/avoid/prefer/targets`; pass it as `generateProgram(profile, {seed, review})` to build the next block from history. `generateProgram(profile, {seed})` returns `{ weeks: [{ days: [{ blocks: [{ type, items }] }] }], guidance }`.
+- `js/config.js` - Supabase URL + publishable key. Empty = device-only mode with no sign-in.
+- `js/cloud.js` - `createCloud({url, key, fetch, storage})`: Supabase auth (email/password) and one-row-per-account storage over plain fetch, no library.
+- `supabase/schema.sql` - the `app_state` table, row level security and grants. Run once in the Supabase SQL editor.
+- `js/storage.js` - localStorage load/save. Key `homeTraining.v1` when signed out, `homeTraining.v1.u.<accountId>` when signed in. `store.save()` stamps `updatedAt` and calls `store.onSave`, which app.js uses to push to the cloud (debounced). Newest `updatedAt` wins between device and cloud.
+- `js/app.js` - all UI (tabs: Today = next session or the workout in progress, Week = `viewProgram`, Progress, Profiles): render functions return HTML strings; clicks go through `data-action` handlers in `actions`.
+- `css/styles.css` - styles, light/dark via CSS variables.
+- `tests/` - `cloud.test.js` + `fake-supabase.js` (accounts and sync against an in-memory stand-in), `generator.test.js` (program rules, progress review, how-to coverage), `ui-smoke.test.js`.
+
+## Data notes
+- A logged set is `{ sugWeight, sugReps, weight, reps, done }`: what the app suggested and what the person did. `analyze()` compares them.
+- `state.drafts[profileId]` is the workout in progress (one per profile). Items added through "Want to do more?" carry `extra: true`; free-text ones also `custom: true`.
+- Logs with `kind: 'activity'` are other activity (name + minutes, no blocks); they count toward active minutes, not planned sessions.
+- `suggestFor(item, record)` pre-fills a workout; `extraItem(profile, kind, {exclude, patterns})` picks extra work.
+
+## Conventions
+- Scripts are classic (not ES modules) so `file://` works. Files use a small UMD wrapper: browser attaches to `window.HT`, Node uses `module.exports`.
+- Escape all user text with `h()` before putting it in HTML.
+- No `alert`/`confirm`; destructive buttons use a tap-again confirm (`ui.confirm`).
+- If the saved state shape changes, bump the storage key or add a migration in `storage.js`.
+- Exercise safety rules live in `available()` in generator.js (equipment, level, limitations, impact). New rules need a test.
+
+## Ideas for next steps
+- Rest timer between sets
+- Illustrations or curated demo videos per exercise (today: text steps + YouTube search link + user-saved link in `state.videos`)
+- Auto-suggest next load from the last logged session
+- Per-day scheduling (assign days to weekdays) and reminders
+- Installable PWA / offline on phone, with sync between devices
