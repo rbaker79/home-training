@@ -5,7 +5,7 @@
  */
 window.HT = Object.assign(window.HT || {}, {
   CONFIG: {
-    supabaseUrl: '',   // e.g. 'https://abcdefghijkl.supabase.co'
-    supabaseKey: '',   // e.g. 'sb_publishable_...'  (or the legacy anon key)
+    supabaseUrl: 'https://ipcbxwivfkgcgeizqcul.supabase.co',
+    supabaseKey: 'sb_publishable_knX89xECF5UmUcSmuGFVHA_3AgJdY8n',   // publishable key: safe to be public
   },
 });

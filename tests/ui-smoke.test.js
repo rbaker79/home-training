@@ -29,7 +29,7 @@ function boot(opts) {
   const files = ['exercises', 'howto', 'generator', 'config', 'cloud', 'storage', 'app'];
   for (const f of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), sandbox, { filename: f + '.js' });
-    if (f === 'config' && opts.config) Object.assign(sandbox.HT.CONFIG, opts.config);
+    if (f === 'config') Object.assign(sandbox.HT.CONFIG, { supabaseUrl: '', supabaseKey: '' }, opts.config); // device-only unless a test asks for cloud
   }
   const click = (data) => { const el = { dataset: data }; listeners.click({ target: Object.assign(el, { closest: () => el }) }); };
   const submit = (kind, data) => listeners.submit({ preventDefault() {}, target: { dataset: { form: kind }, data } });

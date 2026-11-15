@@ -22,5 +22,6 @@ create policy "delete own row" on public.app_state for delete to authenticated u
 
 -- Newer Supabase projects do not expose tables to the API automatically; signed-in users need an explicit grant.
 -- People who are not signed in (the "anon" role) get nothing.
-revoke all on table public.app_state from anon;
+-- Start from nothing so only the four row operations below are allowed (no truncate, which would skip the row rules).
+revoke all on table public.app_state from anon, authenticated;
 grant select, insert, update, delete on table public.app_state to authenticated;
