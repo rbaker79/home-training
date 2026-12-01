@@ -4,6 +4,14 @@ Builds a 4-week at-home exercise program from a profile (age, weight, goals, equ
 
 **Live site:** https://rbaker79.github.io/home-training/ (once GitHub Pages is switched on for this repository)
 
+## Install on iPhone
+
+1. Open the live site in Safari.
+2. Tap **Share**, then **Add to Home Screen** (leave *Open as Web App* on), then **Add**.
+3. Open **Training** from the Home Screen. It runs full screen with its own icon.
+
+After the first open it works with no signal: workouts are saved on the phone and sent to your account when you are back online. Sign-in itself needs a connection. Updates pushed to GitHub appear the next time the app is opened online.
+
 ## Run it
 
 - **Simplest:** double-click `index.html`.

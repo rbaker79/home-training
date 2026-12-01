@@ -19,7 +19,8 @@ Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. 
 - `js/storage.js` - localStorage load/save. Key `homeTraining.v1` when signed out, `homeTraining.v1.u.<accountId>` when signed in. `store.save()` stamps `updatedAt` and calls `store.onSave`, which app.js uses to push to the cloud (debounced). Newest `updatedAt` wins between device and cloud.
 - `js/app.js` - all UI (tabs: Today = next session or the workout in progress, Week = `viewProgram`, Progress, Profiles): render functions return HTML strings; clicks go through `data-action` handlers in `actions`.
 - `css/styles.css` - styles, light/dark via CSS variables.
-- `tests/` - `cloud.test.js` + `fake-supabase.js` (accounts and sync against an in-memory stand-in), `generator.test.js` (program rules, progress review, how-to coverage), `ui-smoke.test.js`.
+- `manifest.webmanifest`, `icons/` (drawn from `icons/icon.svg`), `sw.js` - Home Screen app + offline. `sw.js` is network-first for this site's files (3 s fallback to cache) and never touches Supabase requests. **Any new file the app loads must be added to `SHELL` in `sw.js`** (`tests/offline.test.js` fails otherwise); bump `VERSION` when removing or renaming files.
+- `tests/` - `offline.test.js` (service worker, manifest, icons), `cloud.test.js` + `fake-supabase.js` (accounts and sync against an in-memory stand-in), `generator.test.js` (program rules, progress review, how-to coverage), `ui-smoke.test.js`.
 
 ## Data notes
 - Profile: `heightCm` (optional) + `weight`/`units` give `bodyStats()` -> BMI, used in `lowImpactOnly`, `effectiveLevel`, cardio share and guidance.
@@ -43,4 +44,3 @@ Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. 
 - Illustrations or curated demo videos per exercise (today: text steps + YouTube search link + user-saved link in `state.videos`)
 - Auto-suggest next load from the last logged session
 - Per-day scheduling (assign days to weekdays) and reminders
-- Installable PWA / offline on phone, with sync between devices

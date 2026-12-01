@@ -6,7 +6,7 @@
   const cfg = HT.CONFIG || {};
   const cloud = HT.createCloud({ url: cfg.supabaseUrl, key: cfg.supabaseKey, fetch: (...a) => fetch(...a), storage: localStorage });
   const LOCAL_FLAG = 'homeTraining.localOnly';
-  const SYNC_LABEL = { saving: 'Saving...', saved: 'Saved to cloud', error: 'Offline - will retry', loading: 'Loading...' };
+  const SYNC_LABEL = { saving: 'Saving...', saved: 'Saved to cloud', error: 'Offline - saved on this phone', loading: 'Loading...' };
   // mode: 'local' = this device only, 'out' = sign-in screen, 'in' = signed in
   const auth = { mode: 'local', view: 'signin', msg: '', err: '', busy: false, sync: '', offerImport: false };
   if (cloud.enabled) auth.mode = cloud.session() ? 'in' : (localStorage.getItem(LOCAL_FLAG) ? 'local' : 'out');
@@ -953,6 +953,7 @@
     if (w && w.addEventListener) {
       w.addEventListener('focus', () => { if (auth.mode === 'in' && !dirty) pullNow(); });   // pick up changes made on another device
       w.addEventListener('pagehide', () => { if (dirty) pushNow(true); });                   // last save before the page closes
+      w.addEventListener('online', () => { if (auth.mode !== 'in') return; if (dirty) pushNow(); else pullNow(); }); // back in signal: send what was saved offline
     }
   }
 })();

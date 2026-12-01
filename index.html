@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home Training</title>
+  <!-- Home Screen app: name, icon, colours. Offline support is in sw.js. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <meta name="apple-mobile-web-app-title" content="Training">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141917" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -17,5 +26,11 @@
   <script src="js/cloud.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    // Offline support (not available when the file is opened directly from disk).
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline support not available', e)));
+    }
+  </script>
 </body>
 </html>
