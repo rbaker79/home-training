@@ -171,3 +171,22 @@ details summary { cursor: pointer; }
 .notice.bad { background: color-mix(in srgb, var(--cardio) 16%, transparent); }
 .sync { font-weight: 400; font-size: .72rem; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
 .btn[disabled] { opacity: .6; cursor: default; }
+
+/* ---- swaps, cardio log, height, equipment groups */
+.swap { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.swaplabel { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 8px 0 4px; }
+.swaprow { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.small { font-size: .76rem; padding: 2px 8px; border-color: var(--line); color: var(--ink); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.keep { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--ink); }
+.blockhead { display: flex; justify-content: space-between; align-items: baseline; }
+.lift .row .link { margin-left: 4px; }
+.plainitem { cursor: default; }
+.cardiolog { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 8px; }
+.cardiorow { grid-template-columns: 36px 150px 1fr 46px; }
+.cardiorow .status { font-size: .84rem; color: var(--muted); }
+.heightrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.heightrow .lbl { font-size: .85rem; color: var(--muted); width: 100%; }
+.heightrow .inl { display: flex; align-items: center; gap: 4px; color: var(--ink); }
+.heightrow .inl input { width: 72px; margin: 0; }
+.grouplabel { font-size: .8rem; color: var(--muted); margin: 10px 0 6px; }

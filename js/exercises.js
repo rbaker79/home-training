@@ -8,6 +8,8 @@
  *   caution  limitations for which this exercise is skipped (knees, back, shoulders, wrists, balance)
  *   impact   true = jumping / high impact (skipped for 50+, knee issues, beginners)
  *   dose     "reps" (default) | "side" (reps per side) | "time" (seconds hold) | "carry"
+ *   iso      single-joint machine move: chosen after compound moves for the same pattern
+ *   assist   the weight helps you (assisted pull-up): less weight = harder
  * To add an exercise, append a line below - the generator picks it up automatically.
  */
 (function (root, factory) {
@@ -124,16 +126,62 @@
   e('band-pass-through', 'Band shoulder pass-through', 'mobility', 'mobility', ['bands'], 2, 'Wide grip, slow arc overhead and back.', { caution: ['shoulders'] });
   e('worlds-greatest', "World's greatest stretch", 'mobility', 'mobility', [], 2, 'Lunge, elbow to instep, rotate and reach.', { dose: 'side', caution: ['knees', 'wrists'] });
 
+  // ---- Gym machines (Planet Fitness and most gyms). iso = single-joint, picked after compound moves.
+  e('leg-press', 'Leg press', 'strength', 'squat', ['legPress'], 1, 'Feet shoulder-width on the platform, lower until knees reach about 90 degrees.');
+  e('smith-squat', 'Smith machine squat', 'strength', 'squat', ['smith'], 2, 'Feet slightly in front of the bar, sit down between your hips.');
+  e('leg-extension', 'Leg extension', 'strength', 'squat', ['legExtension'], 1, 'Pad on the front of your ankles, straighten slowly, lower for two seconds.', { iso: true });
+  e('leg-curl', 'Leg curl', 'strength', 'hinge', ['legCurl'], 1, 'Pad just above your heels, curl back, control the return.', { iso: true });
+  e('back-extension', 'Back extension (Roman chair)', 'strength', 'hinge', ['backExtension'], 1, 'Hinge at the hips, rise until your body is in a line, no further.', { caution: ['back'] });
+  e('cable-pull-through', 'Cable pull-through', 'strength', 'hinge', ['cable'], 1, 'Rope at the low pulley between your legs, hips back then squeeze forward.');
+  e('hip-abduction-machine', 'Hip abduction machine', 'strength', 'lunge', ['hipAbductor'], 1, 'Sit tall, press your knees out against the pads, return slowly.', { iso: true });
+  e('smith-split-squat', 'Smith machine split squat', 'strength', 'lunge', ['smith'], 2, 'Staggered stance under the bar, drop the back knee straight down.', { dose: 'side', caution: ['knees'] });
+  e('machine-chest-press', 'Chest press machine', 'strength', 'pushH', ['chestPress'], 1, 'Handles at mid-chest, press forward without locking elbows hard.');
+  e('pec-deck', 'Pec deck (chest fly)', 'strength', 'pushH', ['pecDeck'], 1, 'Slight bend in the elbows, bring the handles together in front of your chest.', { iso: true, caution: ['shoulders'] });
+  e('machine-shoulder-press', 'Shoulder press machine', 'strength', 'pushV', ['shoulderPress'], 1, 'Handles at shoulder height, press up, ribs down.', { caution: ['shoulders'] });
+  e('cable-lateral-raise', 'Cable lateral raise', 'strength', 'pushV', ['cable'], 2, 'Low pulley across your body, raise to shoulder height.', { dose: 'side', iso: true });
+  e('machine-row', 'Seated row machine', 'strength', 'pullH', ['seatedRow'], 1, 'Chest on the pad, pull elbows back, squeeze shoulder blades.');
+  e('cable-row', 'Seated cable row', 'strength', 'pullH', ['cable'], 1, 'Sit tall, pull the handle to your stomach, pause.');
+  e('cable-face-pull', 'Cable face pull', 'strength', 'pullH', ['cable'], 1, 'Rope at face height, pull to your eyebrows, elbows high.');
+  e('reverse-pec-deck', 'Reverse pec deck (rear delt)', 'strength', 'pullH', ['pecDeck'], 1, 'Face the pad, sweep the handles back with straight-ish arms.', { iso: true });
+  e('lat-pulldown', 'Lat pulldown', 'strength', 'pullV', ['latPulldown'], 1, 'Thighs under the pad, pull the bar to your upper chest.');
+  e('assisted-pullup-machine', 'Assisted pull-up machine', 'strength', 'pullV', ['assistedPullup'], 1, 'Kneel on the pad; more weight means more help.', { assist: true, caution: ['shoulders'] });
+  e('ab-crunch-machine', 'Ab crunch machine', 'core', 'core', ['abCrunch'], 1, 'Curl your ribs toward your hips, no yanking with the arms.');
+  e('cable-pallof', 'Cable Pallof press', 'core', 'core', ['cable'], 1, 'Stand side-on to the cable, press out and resist turning.', { dose: 'side' });
+  e('cable-woodchop', 'Cable woodchop', 'core', 'core', ['cable'], 2, 'High pulley to opposite hip, rotate through the hips and chest.', { dose: 'side', caution: ['back'] });
+
+  // group: free = free weights & small kit, cardio = cardio machines, machine = gym machines.
+  // pf: typically found at Planet Fitness (varies by club - the profile form lets people untick what their club lacks).
   const EQUIPMENT = [
-    { key: 'dumbbells', label: 'Dumbbells' },
-    { key: 'kettlebells', label: 'Kettlebells' },
-    { key: 'bands', label: 'Resistance bands' },
-    { key: 'bench', label: 'Bench' },
-    { key: 'pullupBar', label: 'Pull-up bar' },
-    { key: 'bike', label: 'Stationary bike', cardio: true },
-    { key: 'treadmill', label: 'Treadmill', cardio: true },
-    { key: 'rower', label: 'Rowing machine', cardio: true },
-    { key: 'elliptical', label: 'Elliptical', cardio: true },
+    { key: 'dumbbells', label: 'Dumbbells', group: 'free', pf: true },
+    { key: 'kettlebells', label: 'Kettlebells', group: 'free', pf: true },
+    { key: 'bands', label: 'Resistance bands', group: 'free', pf: true },
+    { key: 'bench', label: 'Bench', group: 'free', pf: true },
+    { key: 'pullupBar', label: 'Pull-up bar', group: 'free' },
+    { key: 'bike', label: 'Stationary bike', group: 'cardio', cardio: true, pf: true },
+    { key: 'treadmill', label: 'Treadmill', group: 'cardio', cardio: true, pf: true },
+    { key: 'rower', label: 'Rowing machine', group: 'cardio', cardio: true, pf: true },
+    { key: 'elliptical', label: 'Elliptical', group: 'cardio', cardio: true, pf: true },
+    { key: 'arcTrainer', label: 'Arc trainer', group: 'cardio', cardio: true, pf: true },
+    { key: 'stairClimber', label: 'Stair climber', group: 'cardio', cardio: true, pf: true },
+    { key: 'smith', label: 'Smith machine', group: 'machine', pf: true },
+    { key: 'legPress', label: 'Leg press', group: 'machine', pf: true },
+    { key: 'legExtension', label: 'Leg extension', group: 'machine', pf: true },
+    { key: 'legCurl', label: 'Leg curl', group: 'machine', pf: true },
+    { key: 'hipAbductor', label: 'Hip abductor / adductor', group: 'machine', pf: true },
+    { key: 'chestPress', label: 'Chest press machine', group: 'machine', pf: true },
+    { key: 'pecDeck', label: 'Pec deck / rear delt', group: 'machine', pf: true },
+    { key: 'shoulderPress', label: 'Shoulder press machine', group: 'machine', pf: true },
+    { key: 'latPulldown', label: 'Lat pulldown', group: 'machine', pf: true },
+    { key: 'seatedRow', label: 'Seated row machine', group: 'machine', pf: true },
+    { key: 'assistedPullup', label: 'Assisted pull-up machine', group: 'machine', pf: true },
+    { key: 'cable', label: 'Cable machine', group: 'machine', pf: true },
+    { key: 'abCrunch', label: 'Ab crunch machine', group: 'machine', pf: true },
+    { key: 'backExtension', label: 'Back extension / Roman chair', group: 'machine', pf: true },
+  ];
+  const EQUIPMENT_GROUPS = [
+    { key: 'free', label: 'Free weights & small equipment' },
+    { key: 'cardio', label: 'Cardio machines' },
+    { key: 'machine', label: 'Gym machines' },
   ];
   const LIMITATIONS = [
     { key: 'knees', label: 'Knees' },
@@ -149,5 +197,5 @@
     { key: 'mobility', label: 'Mobility & general health' },
   ];
 
-  return { EXERCISES: list, EQUIPMENT, LIMITATIONS, GOALS };
+  return { EXERCISES: list, EQUIPMENT, EQUIPMENT_GROUPS, LIMITATIONS, GOALS };
 });

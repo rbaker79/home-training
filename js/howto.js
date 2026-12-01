@@ -509,5 +509,133 @@
     'Put the hand down, straighten the front leg for a hamstring stretch, then switch sides.'],
     'Rushing. Spend a breath in each position.');
 
+  // ---- Gym machines
+  t('leg-press', 'Thighs, glutes', [
+    'Sit with your back and hips flat against the pad. Feet shoulder-width, mid-way up the platform.',
+    'Release the safety handles and lower the platform until your knees bend to about 90 degrees.',
+    'Keep your lower back on the pad; stop before your hips curl up.',
+    'Press through your whole foot to straighten, without locking your knees hard.'],
+    'Lowering so far that your hips roll off the seat.');
+  t('smith-squat', 'Thighs, glutes', [
+    'Set the bar at shoulder height. Step under it so it rests across your upper back.',
+    'Place your feet slightly in front of the bar, shoulder-width. Twist the bar to unhook it.',
+    'Sit down between your hips until thighs are about parallel, chest up.',
+    'Drive up through your heels. Twist the bar back onto the hooks when done.'],
+    'Feet directly under the bar, which pushes your knees far forward.');
+  t('leg-extension', 'Front of thighs', [
+    'Adjust the back pad so your knees line up with the machine\'s pivot point.',
+    'Set the lower pad on the front of your ankles. Hold the side handles.',
+    'Straighten your legs, pause for a second at the top.',
+    'Lower slowly for about two seconds.'],
+    'Kicking the weight up with momentum.');
+  t('leg-curl', 'Hamstrings', [
+    'Adjust the machine so your knees line up with the pivot and the pad sits just above your heels.',
+    'Hold the handles and keep your hips down on the seat or bench.',
+    'Curl your heels toward your glutes as far as is comfortable.',
+    'Return slowly to straight legs.'],
+    'Hips lifting off the pad to finish the rep.');
+  t('back-extension', 'Lower back, glutes, hamstrings', [
+    'Set the hip pad just below your hip bones so you can bend freely at the hips. Hook your ankles under the foot pads.',
+    'Cross your arms on your chest and lower your torso by hinging at the hips, back flat.',
+    'Squeeze your glutes to rise until your body is in a straight line.',
+    'Stop there; do not arch backward past straight.'],
+    'Over-arching at the top.');
+  t('cable-pull-through', 'Glutes, hamstrings', [
+    'Attach a rope to the low pulley. Face away, straddle the cable and hold the rope between your legs.',
+    'Walk forward until there is tension. Soft knees, feet a little wider than hips.',
+    'Push your hips back, letting the rope travel between your legs, back flat.',
+    'Squeeze your glutes to stand tall. Arms just hold on.'],
+    'Squatting down instead of pushing the hips back.');
+  t('hip-abduction-machine', 'Outer hips (glute medius)', [
+    'Set the pads to the inside position and sit with your back against the seat, knees against the outer pads.',
+    'Hold the handles and sit tall.',
+    'Press your knees outward as far as is comfortable.',
+    'Return slowly; do not let the weights slam. (Flip the pads to the outside for the adductor version.)'],
+    'Rocking the torso forward to move more weight.');
+  t('smith-split-squat', 'Thighs, glutes', [
+    'Set the bar at shoulder height and step under it, bar across your upper back.',
+    'Take a long staggered stance, feet hip-width apart. Twist to unhook the bar.',
+    'Drop the back knee straight down until it is just above the floor.',
+    'Drive through the front foot to rise. Finish reps, then switch legs.'],
+    'Front knee caving inward.');
+  t('machine-chest-press', 'Chest, shoulders, triceps', [
+    'Adjust the seat so the handles line up with the middle of your chest.',
+    'Sit with your back against the pad, feet flat.',
+    'Press the handles forward until your arms are nearly straight.',
+    'Return slowly until you feel a light stretch in your chest.'],
+    'Shoulders rolling forward off the pad.');
+  t('pec-deck', 'Chest', [
+    'Adjust the seat so the handles are at chest height. Sit with your back against the pad.',
+    'Hold the handles (or rest forearms on the pads) with a slight bend in the elbows.',
+    'Bring the handles together in front of your chest.',
+    'Return slowly, stopping when your arms are in line with your body.'],
+    'Letting the arms travel too far back, which strains the shoulders.');
+  t('machine-shoulder-press', 'Shoulders, triceps', [
+    'Adjust the seat so the handles start at about shoulder height.',
+    'Sit tall with your back on the pad and ribs pulled down.',
+    'Press the handles up until your arms are nearly straight.',
+    'Lower with control back to shoulder height.'],
+    'Arching your lower back off the pad.');
+  t('cable-lateral-raise', 'Shoulders (side)', [
+    'Set a handle on the low pulley. Stand side-on and hold it with the hand farthest from the machine.',
+    'Start with the handle in front of your hips, slight bend in the elbow.',
+    'Raise your arm out to the side up to shoulder height.',
+    'Lower slowly. Finish reps, then switch sides.'],
+    'Shrugging the shoulder up toward your ear.');
+  t('machine-row', 'Upper back, lats, biceps', [
+    'Adjust the seat so the handles are level with your lower chest. Rest your chest on the pad.',
+    'Grip the handles with straight arms.',
+    'Pull your elbows back past your ribs and squeeze your shoulder blades together.',
+    'Return slowly to straight arms.'],
+    'Leaning back off the chest pad.');
+  t('cable-row', 'Upper back, lats, biceps', [
+    'Sit at the low cable row with feet on the platform and knees slightly bent. Grip the handle.',
+    'Sit tall with arms straight and tension on the cable.',
+    'Pull the handle to your stomach, elbows close, squeezing your shoulder blades.',
+    'Return slowly without rounding forward.'],
+    'Rocking back and forth to move the weight.');
+  t('cable-face-pull', 'Rear shoulders, upper back', [
+    'Attach a rope at face height. Hold both ends, palms facing each other, and step back.',
+    'Pull the rope toward your eyebrows, elbows high and wide.',
+    'Finish with your hands beside your ears.',
+    'Return slowly.'],
+    'Using too much weight, which turns it into a row.');
+  t('reverse-pec-deck', 'Rear shoulders, upper back', [
+    'Set the handles to the rear position. Sit facing the pad, chest against it.',
+    'Grip the handles with arms straight out in front, slight bend in the elbows.',
+    'Sweep your arms back and out until they are in line with your body.',
+    'Return slowly.'],
+    'Shrugging, or pulling with bent elbows like a row.');
+  t('lat-pulldown', 'Lats, upper back, biceps', [
+    'Adjust the thigh pad so your legs are held snugly. Grip the bar a little wider than shoulders.',
+    'Sit tall and lean back slightly.',
+    'Pull the bar to your upper chest, driving elbows down toward your back pockets.',
+    'Return slowly until your arms are straight.'],
+    'Pulling the bar behind your neck, or swinging back to move it.');
+  t('assisted-pullup-machine', 'Lats, upper back, biceps', [
+    'Choose an assistance weight. More weight means more help, so start higher.',
+    'Step up, kneel (or stand) on the pad and grip the handles.',
+    'Pull your chest up toward the handles, elbows driving down.',
+    'Lower slowly to straight arms. Over time, use less assistance.'],
+    'Dropping fast at the bottom. Control the lowering.');
+  t('ab-crunch-machine', 'Abs', [
+    'Adjust the seat so the handles or pads sit at your chest or shoulders.',
+    'Sit tall and hold the handles lightly.',
+    'Curl your ribs down toward your hips, rounding your upper back.',
+    'Return slowly without letting the weights touch.'],
+    'Pulling with the arms instead of crunching with the abs.');
+  t('cable-pallof', 'Core (anti-rotation)', [
+    'Set a handle at chest height. Stand side-on to the machine holding it at your chest with both hands.',
+    'Step away for tension, feet shoulder-width, knees soft.',
+    'Press straight out and hold two seconds without letting the cable turn you.',
+    'Bring your hands back in. Finish reps, then face the other way.'],
+    'Hips or shoulders rotating toward the machine.');
+  t('cable-woodchop', 'Obliques, core', [
+    'Set a handle on the high pulley. Stand side-on and hold it with both hands above the near shoulder.',
+    'Feet wider than shoulders, arms long.',
+    'Pull diagonally down and across to the opposite hip, turning through your hips and chest.',
+    'Return slowly. Finish reps, then switch sides.'],
+    'Twisting from the lower back only. Let the hips and feet pivot.');
+
   return { HOWTO };
 });

@@ -11,8 +11,11 @@
   else root.HT = Object.assign(root.HT || {}, factory(root.HT));
 })(typeof self !== 'undefined' ? self : this, function (lib) {
   const EXERCISES = lib.EXERCISES;
-  const CARDIO_MACHINES = ['bike', 'treadmill', 'rower', 'elliptical'];
-  const MACHINE_NAMES = { bike: 'Stationary bike', treadmill: 'Treadmill', rower: 'Rowing machine', elliptical: 'Elliptical' };
+  const CARDIO_MACHINES = ['bike', 'treadmill', 'rower', 'elliptical', 'arcTrainer', 'stairClimber'];
+  const MACHINE_NAMES = { bike: 'Stationary bike', treadmill: 'Treadmill', rower: 'Rowing machine', elliptical: 'Elliptical', arcTrainer: 'Arc trainer', stairClimber: 'Stair climber' };
+  // Equipment where a weight number makes sense to log and progress.
+  const LOADED = ['weights', 'dumbbells', 'kettlebells', 'smith', 'legPress', 'legExtension', 'legCurl', 'hipAbductor', 'chestPress', 'pecDeck', 'shoulderPress', 'latPulldown', 'seatedRow', 'cable', 'abCrunch'];
+  const isLoaded = (ex) => !ex.assist && ex.needs.some((k) => LOADED.includes(k));
   const LEVELS = { beginner: 1, intermediate: 2, advanced: 3 };
 
   // Strength day templates: patterns in priority order (first ones are kept when time is short).
@@ -41,14 +44,33 @@
     return eq.includes(key);
   }
 
+  /** Body mass index from height + weight, or null when height is missing. Used only to adjust impact and cardio. */
+  function bodyStats(profile) {
+    const cm = Number(profile.heightCm); const w = Number(profile.weight);
+    if (!cm || !w) return { bmi: null };
+    const kg = profile.units === 'kg' ? w : w * 0.45359237;
+    return { bmi: Math.round((kg / Math.pow(cm / 100, 2)) * 10) / 10 };
+  }
+
   function effectiveLevel(profile) {
     let lvl = LEVELS[profile.experience] || 1;
     if (profile.age >= 65) lvl = Math.min(lvl, 2);
+    const { bmi } = bodyStats(profile);
+    if (bmi && bmi >= 35) lvl = Math.min(lvl, 2);
     return lvl;
   }
 
   function lowImpactOnly(profile) {
-    return profile.age >= 50 || (profile.limitations || []).includes('knees') || effectiveLevel(profile) === 1;
+    const { bmi } = bodyStats(profile);
+    return profile.age >= 50 || (profile.limitations || []).includes('knees') || effectiveLevel(profile) === 1 || (bmi != null && bmi >= 30);
+  }
+
+  /** Cardio machines this profile has, gentlest on the joints first when impact should stay low. */
+  function cardioMachines(profile) {
+    const have = CARDIO_MACHINES.filter((m) => hasEquipment(profile, m));
+    if (!lowImpactOnly(profile)) return have;
+    const order = ['bike', 'elliptical', 'arcTrainer', 'rower', 'treadmill', 'stairClimber'];
+    return have.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   }
 
   /** Exercises this profile can do: right equipment, no flagged limitation, suitable level. */
@@ -113,7 +135,7 @@
     if (!pool.length) return null;
     const fresh = pool.filter((x) => !used.has(x.id));
     if (fresh.length) pool = fresh;
-    const score = (x) => (x.needs.length ? 2 : 0) + (2 - Math.abs(lvl - x.level)) + rand() * 1.5 + hist(x);
+    const score = (x) => (x.needs.length ? 2 : 0) + (2 - Math.abs(lvl - x.level)) - (x.iso ? 1.5 : 0) + rand() * 1.5 + hist(x);
     const best = pool.map((x) => [score(x), x]).sort((a, b) => b[0] - a[0])[0][1];
     used.add(best.id);
     return best;
@@ -138,12 +160,14 @@
     minutes = Math.round(minutes);
     if (minutes < 5) return null;
     const hr = heartRate(profile.age);
-    const machines = CARDIO_MACHINES.filter((m) => hasEquipment(profile, m));
-    const gentle = effectiveLevel(profile) === 1 || profile.age >= 60;
+    const machines = cardioMachines(profile);
+    const { bmi } = bodyStats(profile);
+    const gentle = effectiveLevel(profile) === 1 || profile.age >= 60 || (bmi != null && bmi >= 35);
     const intervalDay = dayIndex % 2 === 1 && minutes >= 10;
 
     if (machines.length) {
-      const machine = MACHINE_NAMES[machines[dayIndex % machines.length]];
+      const key = machines[dayIndex % machines.length];
+      const machine = MACHINE_NAMES[key] + (key === 'treadmill' && lowImpactOnly(profile) ? ' (walking)' : '');
       if (!intervalDay) {
         return { type: 'cardio', title: 'Cardio - steady', minutes, items: [{
           id: 'machine-steady', name: `${machine}: steady pace`, dose: `${minutes} min`,
@@ -165,7 +189,7 @@
   }
 
   function warmupBlock(profile, minutes, rand) {
-    const machines = CARDIO_MACHINES.filter((m) => hasEquipment(profile, m));
+    const machines = cardioMachines(profile);
     const items = [{ id: 'warm-cardio', name: machines.length ? `${MACHINE_NAMES[machines[0]]}: very easy` : 'March in place', dose: '2 min', note: 'Just enough to feel warm.' }];
     pickMany(profile, 'warmup', minutes >= 8 ? 4 : 3, rand).forEach((x) => items.push({ id: x.id, name: x.name, dose: '10 reps', note: x.cue }));
     if (profile.age >= 60 || (profile.limitations || []).includes('balance')) {
@@ -198,7 +222,7 @@
         sets: accessory ? Math.min(p.sets, 3) : p.sets,
         dose: doseText(ex, p), rest: accessory ? 45 : p.rest, note: ex.cue,
         target: ctx && ctx.targets[ex.id] != null ? ctx.targets[ex.id] : null,
-        loaded: ex.needs.some((k) => ['weights', 'dumbbells', 'kettlebells'].includes(k)),
+        loaded: isLoaded(ex), assist: !!ex.assist,
       });
     }
     const block = { type: 'strength', title: 'Strength', minutes: Math.round(minutes), items, note: p.effort + '.' };
@@ -214,7 +238,10 @@
     const warm = Math.min(profile.age >= 50 ? 8 : 5, Math.round(T * 0.2));
     const cool = clamp(Math.round(T * shares.mobility * 0.8), 5, 15);
     const main = T - warm - cool;
-    const cardioShare = shares.cardio / (shares.cardio + shares.strength);
+    let cardioShare = shares.cardio / (shares.cardio + shares.strength);
+    const { bmi } = bodyStats(profile);
+    if (bmi != null && bmi < 18.5) cardioShare *= 0.6;                                     // keep energy for strength
+    if (ctx && ctx.cardioAdj) cardioShare = clamp(cardioShare * (1 + 0.3 * ctx.cardioAdj), 0.1, 0.8); // from logged cardio minutes
 
     // With 4+ days, some days lean towards cardio; otherwise every day mixes both.
     const cardioDays = n >= 4 ? clamp(Math.round(n * cardioShare), 1, n - 2) : 0;
@@ -272,6 +299,10 @@
     tips.push('Progression rule: when every set reaches the top of the rep range with good form, increase the load 5-10% next session.');
     if ((profile.otherGoals || []).concat(profile.primaryGoal).includes('fatLoss')) tips.push('Fat loss comes mostly from eating; training keeps muscle while you lose. Aim for slow, steady change and track body weight weekly, not daily.');
     if (profile.age >= 60) tips.push('Balance work is built into your warm-ups. Keep a wall or counter within reach.');
+    const { bmi } = bodyStats(profile);
+    if (bmi != null && bmi >= 30) tips.push(`With your height and weight (BMI ${bmi}), the plan keeps cardio low-impact - bike, elliptical and walking rather than jumping or running - which is easier on knees and hips while you build up. BMI is only a rough guide; it can't tell muscle from fat.`);
+    else if (bmi != null && bmi < 18.5) tips.push(`With your height and weight (BMI ${bmi}), the plan leans toward strength and trims cardio so you have energy to build muscle. Eat enough to recover${(profile.otherGoals || []).concat(profile.primaryGoal).includes('fatLoss') ? ', and talk with a doctor before aiming to lose weight' : ''}.`);
+    else if (bmi == null) tips.push('Add your height in your profile so the plan can take your build into account.');
     if ((profile.limitations || []).length) tips.push(`Exercises that commonly aggravate ${profile.limitations.join(', ')} were left out. Pain (not effort) is a signal to stop and swap the exercise.`);
     tips.push('Leave at least one rest day between strength days. If you have a medical condition or are new to exercise, check with your doctor first.');
     return tips;
@@ -342,12 +373,18 @@
       const range = parseRange(dose);
       const reps = last.sets.map((s) => s.reps).filter((n) => n > 0);
       const weight = Math.max(0, ...last.sets.map((s) => s.weight));
+      const assisted = byId[r.id] && byId[r.id].assist;
       // Suggested vs. actual: did they go heavier or lighter than the app proposed?
       const sugW = Math.max(0, ...last.sets.map((s) => s.sugWeight));
       r.last = { date: last.date, weight, reps: reps.join(', '), minReps: reps.length ? Math.min(...reps) : 0, sugWeight: sugW, sugReps: last.sets[0].sugReps || 0 };
       if (!range || !reps.length) return { type: 'none', text: 'Log reps to get a suggestion.' };
       const unit = /sec/.test(dose) ? 'sec' : 'reps';
 
+      if (assisted && weight > 0) { // weight helps you: less weight = progress
+        if (reps.length >= 2 && reps.every((n) => n >= range.hi)) { const next = Math.max(0, weight - 2 * step); return { type: 'increase', target: next, text: `All sets reached ${range.hi} reps: use less help, ${next} ${units}.` }; }
+        if (reps.some((n) => n < range.lo)) { const next = weight + 2 * step; return { type: 'decrease', target: next, text: `Fell short of ${range.lo} reps: add a little help, ${next} ${units}.` }; }
+        return { type: 'hold', target: weight, text: `Stay at ${weight} ${units} of help and add a rep per set.` };
+      }
       if (reps.length >= 2 && reps.every((n) => n >= range.hi)) {
         if (weight > 0) {
           const beat = sugW > 0 && weight > sugW; // chose more than suggested and still hit every rep
@@ -391,6 +428,20 @@
       }
     });
 
+    // Swaps: an exercise swapped out and kept for the block, or swapped out twice, is treated as not available.
+    const swappedOut = {};
+    logs.forEach((l) => l.blocks.forEach((b) => b.items.forEach((it) => {
+      if (!it.swappedFrom) return;
+      const o = swappedOut[it.swappedFrom] || (swappedOut[it.swappedFrom] = { count: 0, kept: false, to: it.id, name: it.swappedFromName || it.swappedFrom });
+      o.count++; o.kept = o.kept || !!it.swapKeep; o.to = it.id;
+    })));
+    Object.entries(swappedOut).forEach(([from, o]) => {
+      if (!(o.kept || o.count >= 2) || avoid.includes(from)) return;
+      avoid.push(from);
+      if (byId[o.to]) prefer.push(o.to);
+      changes.push(`${o.name}: left out (you swapped it out${o.count >= 2 ? ' ' + o.count + ' times' : ''}).`);
+    });
+
     // Block-level signals
     const notes = [];
     const blockLogs = program ? logs.filter((l) => l.programId === program.id) : [];
@@ -411,12 +462,36 @@
     }
     // Extra work the person asked for or reported on top of the plan
     const recent = planLogs.slice(-3);
-    const withExtra = recent.filter((l) => l.blocks.some((b) => b.items.some((it) => it.extra || it.custom))).length;
+    const withExtra = recent.filter((l) => l.blocks.some((b) => b.type !== 'cardio' && b.items.some((it) => it.extra || it.custom))).length;
     if (recent.length >= 2 && withExtra >= 2 && setsAdj === 0 && !(avgRpe >= 9)) {
       setsAdj = 1;
       notes.push(`You added extra work in ${withExtra} of your last ${recent.length} sessions. The next block adds one set per lift so the plan matches what you do.`);
       changes.push('One more set per lift (you kept adding extra work).');
     }
+    // Cardio: planned minutes vs. what was actually done (extra cardio counts toward "done").
+    const cardioLogs = planLogs.map((l) => {
+      const planned = l.blocks.filter((b) => b.type === 'cardio' && b.log && !b.extra);
+      const ticked = l.blocks.filter((b) => b.type === 'cardio' && b.log && b.log.done);
+      if (!planned.length || !ticked.length) return null;
+      const plan = planned.reduce((a, b) => a + (Number(b.log.sugMin) || 0), 0);
+      const did = ticked.reduce((a, b) => a + (Number(b.log.min) || 0), 0);
+      return plan > 0 ? { date: l.date, plan, did, ratio: did / plan } : null;
+    }).filter(Boolean).slice(-3);
+    let cardioAdj = 0;
+    if (cardioLogs.length >= 2) {
+      const avgPlan = Math.round(cardioLogs.reduce((a, c) => a + c.plan, 0) / cardioLogs.length);
+      const avgDid = Math.round(cardioLogs.reduce((a, c) => a + c.did, 0) / cardioLogs.length);
+      if (cardioLogs.every((c) => c.ratio >= 1.1)) {
+        cardioAdj = 1;
+        notes.push(`You have been doing more cardio than planned (about ${avgDid} min vs. ${avgPlan} planned). The next block gives cardio a bigger share of each session.`);
+        changes.push('More cardio time per session (you kept doing more than planned).');
+      } else if (cardioLogs.filter((c) => c.ratio <= 0.85).length >= 2) {
+        cardioAdj = -1;
+        notes.push(`Cardio has come up short in recent sessions (about ${avgDid} min vs. ${avgPlan} planned). The next block trims it so it fits. If time is the problem rather than energy, a shorter session length in your profile may suit you better.`);
+        changes.push('Less cardio time per session (recent sessions fell short).');
+      }
+    }
+    const cardio = { recent: cardioLogs, last: cardioLogs[cardioLogs.length - 1] || null };
     const activeMinutes7d = logs.filter((l) => now - new Date(l.date + 'T12:00:00').getTime() <= 7 * 864e5).reduce((a, l) => a + (Number(l.minutes) || 0), 0);
     if (weeksElapsed >= 2 && blockLogs.length / expected < 0.6) {
       notes.push(`You have logged ${blockLogs.length} of ${expected} planned sessions this block. If the schedule is the obstacle, try fewer days or shorter sessions in your profile - a plan you finish beats a bigger one you skip.`);
@@ -437,7 +512,7 @@
     }
 
     return {
-      exercises: ex, notes, avgRpe, setsAdj, activeMinutes7d,
+      exercises: ex, notes, avgRpe, setsAdj, cardioAdj, cardio, activeMinutes7d,
       adherence: { done: blockLogs.length, expected, weeksElapsed },
       keep, avoid, prefer, targets, changes,
     };
@@ -469,10 +544,10 @@
       const ex = one(pool); if (!ex) return null;
       const p = prescription(profile);
       return { id: ex.id, name: ex.name, pattern: ex.pattern, track: true, extra: true, sets: 2, dose: doseText(ex, p), rest: 45, note: ex.cue, target: null,
-        loaded: ex.needs.some((k) => ['weights', 'dumbbells', 'kettlebells'].includes(k)) };
+        loaded: isLoaded(ex), assist: !!ex.assist };
     }
     if (kind === 'cardio') {
-      const machines = CARDIO_MACHINES.filter((m) => hasEquipment(profile, m));
+      const machines = cardioMachines(profile);
       if (machines.length) return { id: 'extra-cardio', name: MACHINE_NAMES[machines[0]] + ': easy pace', dose: '10 min', note: 'Conversational pace, about ' + heartRate(profile.age).easy + '.', extra: true, minutes: 10 };
       const ex = one(available(profile, (x) => x.cat === 'cardio' && !exclude.includes(x.id))); if (!ex) return null;
       return { id: ex.id, name: ex.name, dose: '5 x (40 sec on / 20 sec off)', note: ex.cue, extra: true, minutes: 5 };
@@ -488,9 +563,25 @@
     const p = prescription(profile);
     return Object.assign({}, item, {
       id: replacement.id, name: replacement.name, note: replacement.cue, dose: doseText(replacement, p),
-      loaded: replacement.needs.some((k) => ['weights', 'dumbbells', 'kettlebells'].includes(k)),
+      loaded: isLoaded(replacement), assist: !!replacement.assist, target: null,
     });
   }
 
-  return { generateProgram, analyze, suggestFor, extraItem, available, alternatives, swapItem, goalShares, prescription, heartRate, hasEquipment };
+  /** Exercises that use one piece of equipment (even one not in the profile), same movement first. */
+  function equipmentSwapOptions(profile, pattern, key, excludeIds) {
+    const withKey = Object.assign({}, profile, { equipment: (profile.equipment || []).concat(key) });
+    const uses = (x) => x.needs.includes(key) || (x.needs.includes('weights') && (key === 'dumbbells' || key === 'kettlebells'));
+    const pool = available(withKey, (x) => (x.cat === 'strength' || x.cat === 'core') && uses(x) && !(excludeIds || []).includes(x.id));
+    const same = pool.filter((x) => x.pattern === pattern);
+    return { same, other: pool.filter((x) => x.pattern !== pattern) };
+  }
+
+  /** A user-named replacement ("Hack squat", "Outdoor walk"): tracked like any other exercise, by name. */
+  function namedItem(item, name) {
+    const clean = String(name || '').trim().slice(0, 60);
+    const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exercise';
+    return Object.assign({}, item, { id: 'named-' + slug, name: clean, named: true, note: 'Your own exercise.', loaded: false, assist: false, target: null });
+  }
+
+  return { generateProgram, analyze, suggestFor, extraItem, equipmentSwapOptions, namedItem, bodyStats, cardioMachines, CARDIO_MACHINES, MACHINE_NAMES, available, alternatives, swapItem, goalShares, prescription, heartRate, hasEquipment };
 });

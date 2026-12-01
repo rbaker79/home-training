@@ -14,6 +14,7 @@ function boot(opts) {
     innerHTML: '',
     addEventListener: (type, fn) => { listeners[type] = fn; },
     querySelector: () => null,
+    querySelectorAll: () => opts.boxes || [],
   };
   if (opts.mem) Object.assign(mem, opts.mem);
   const sandbox = {
@@ -62,7 +63,8 @@ test('full flow renders without errors', () => {
   assert.match(t.app.innerHTML, /Full body B/);
   t.click({ action: 'toggle-day', key: '0-0' });
   t.click({ action: 'swap-open', key: '0-0-1-0' });
-  assert.match(t.app.innerHTML, /Replace with|No alternatives/);
+  assert.match(t.app.innerHTML, /Use a different piece of equipment/);
+  t.click({ action: 'swap-open', key: '0-0-1-0' });
 
   // Workout: suggestions pre-filled, adjust, tick, add more
   t.click({ action: 'start', week: '0', day: '0' });
@@ -85,11 +87,12 @@ test('full flow renders without errors', () => {
   for (const kind of ['strength', 'core', 'cardio', 'mobility']) t.click({ action: 'more-add', kind });
   t.submit('extra-custom', { name: 'Bicep curls', sets: '3', reps: '12', weight: '15', minutes: '' });
   const blocks = t.state().drafts[t.state().activeId].blocks;
-  const extra = blocks[blocks.length - 1];
-  assert.strictEqual(extra.type, 'extra');
-  assert.strictEqual(extra.items.length, 5);
+  const ei = blocks.findIndex((b) => b.type === 'extra');
+  const extra = blocks[ei];
+  assert.strictEqual(extra.items.length, 4); // strength, core, stretch, curls
+  assert.ok(blocks.some((b) => b.type === 'cardio' && b.extra && b.log), 'extra cardio gets its own block with a minutes log');
   assert.match(t.app.innerHTML, /Bicep curls/);
-  t.click({ action: 'extra-remove', b: String(blocks.length - 1), i: '3' });
+  t.click({ action: 'extra-remove', b: String(ei), i: '2' });
 
   // The other profile is not affected by Sam's open workout
   t.listeners.change({ target: { dataset: { change: 'switch-profile' }, value: t.state().profiles[0].id } });
@@ -143,4 +146,70 @@ test('full flow renders without errors', () => {
   t.submit('bodyweight', { date: '2030-01-01', value: '188' });
   t.click({ action: 'tab', tab: 'profile' });
   assert.match(t.app.innerHTML, /Export data/);
+});
+
+test('height, Planet Fitness, swaps and cardio logging', () => {
+  const boxes = ['dumbbells', 'pullupBar', 'legPress', 'latPulldown', 'treadmill'].map((value) => ({ value, checked: false }));
+  const t = boot({ boxes });
+  t.click({ action: 'pf-preset' });
+  assert.deepStrictEqual(boxes.filter((b) => b.checked).map((b) => b.value), ['dumbbells', 'legPress', 'latPulldown', 'treadmill']); // no pull-up bar
+
+  const pf = ['dumbbells', 'kettlebells', 'bench', 'bike', 'treadmill', 'elliptical', 'legPress', 'chestPress', 'latPulldown', 'seatedRow', 'shoulderPress', 'legCurl', 'cable'];
+  t.submit('profile', profileData('Rob', { heightFt: '5', heightIn: '10', heightCm: '', equipment: pf, limitations: [], primaryGoal: 'strength' }));
+  const p = t.state().profiles[0];
+  assert.strictEqual(p.heightCm, 177.8);
+  t.click({ action: 'tab', tab: 'program' });
+  assert.match(t.app.innerHTML, /5&#39; 10&quot;/);
+  assert.doesNotMatch(t.app.innerHTML, /Add your height/);
+
+  // Workout: swap a lift for a piece of equipment, keep it for the block
+  t.click({ action: 'start', week: '0', day: '0' });
+  const draft = () => t.state().drafts[p.id];
+  const before = draft().blocks[1].items[0];
+  t.click({ action: 'swap-open', key: 'w-1-0' });
+  assert.match(t.app.innerHTML, /Or name it yourself/);
+  t.click({ action: 'swap-eq', eq: 'smith' });
+  assert.match(t.app.innerHTML, /Smith machine/);
+  t.listeners.change({ target: { dataset: { change: 'swap-keep' }, checked: true } });
+  const smith = before.pattern === 'squat' ? 'smith-squat' : before.pattern === 'lunge' ? 'smith-split-squat' : null;
+  const target = smith || 'leg-press';
+  t.click({ action: 'swap-pick', mode: 'workout', b: '1', i: '0', ex: target });
+  const after = draft().blocks[1].items[0];
+  assert.strictEqual(after.id, target);
+  assert.strictEqual(after.swappedFrom, before.id);
+  assert.strictEqual(after.sets.length, before.sets.length);
+  const planIds = t.state().programs[p.id].weeks.map((w) => w.days[0].blocks[1].items.map((x) => x.id));
+  planIds.forEach((ids) => { assert.ok(ids.includes(target)); assert.ok(!ids.includes(before.id)); });
+
+  // Swap the second lift for something typed in (today only)
+  const second = draft().blocks[1].items[1];
+  t.submit('swap-name', { name: 'Hack squat', mode: 'workout', b: '1', i: '1' });
+  assert.strictEqual(draft().blocks[1].items[1].name, 'Hack squat');
+  assert.strictEqual(draft().blocks[1].items[1].id, 'named-hack-squat');
+  assert.ok(t.state().programs[p.id].weeks[0].days[0].blocks[1].items.some((x) => x.id === second.id), 'plan unchanged when not kept');
+
+  // Cardio: did 3 minutes less than planned, on a different machine
+  const ci = draft().blocks.findIndex((b) => b.type === 'cardio');
+  assert.ok(ci > 0);
+  const planned = draft().blocks[ci].log.sugMin;
+  assert.match(t.app.innerHTML, new RegExp('Planned: ' + planned + ' min'));
+  t.click({ action: 'swap-open', key: 'c-' + ci });
+  t.click({ action: 'cardio-swap', b: String(ci), eq: 'rower' });
+  assert.match(draft().blocks[ci].items[0].name, /^Rowing machine/);
+  for (let k = 0; k < 3; k++) t.click({ action: 'cardio-step', b: String(ci), d: '-1' });
+  t.click({ action: 'cardio-done', b: String(ci) });
+  assert.match(t.app.innerHTML, /3 min less than planned/);
+  t.click({ action: 'more-add', kind: 'cardio' });
+  const extra = draft().blocks[draft().blocks.length - 1];
+  assert.ok(extra.extra && extra.log);
+  t.click({ action: 'cardio-done', b: String(draft().blocks.length - 1) });
+
+  t.click({ action: 'finish' });
+  const log = t.state().logs[0];
+  const cb = log.blocks[ci];
+  assert.deepStrictEqual([cb.log.sugMin, cb.log.min, cb.log.done], [planned, planned - 3, true]);
+  assert.strictEqual(log.minutes, log.blocks.reduce((a, b) => a, Number(p.sessionMin)) - 3 + extra.log.sugMin);
+  t.click({ action: 'tab', tab: 'progress' });
+  assert.match(t.app.innerHTML, new RegExp('did ' + (planned - 3) + ' of ' + planned + ' min'));
+  assert.match(t.app.innerHTML, /\(for /);
 });

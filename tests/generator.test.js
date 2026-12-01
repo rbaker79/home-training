@@ -221,3 +221,101 @@ test('regularly adding extra work adds volume to the next block; other activity 
   assert.strictEqual(rv.adherence.done, 2);
   assert.strictEqual(rv.activeMinutes7d, 30);
 });
+
+// ---- height / BMI
+test('BMI from height and weight, in either unit', () => {
+  assert.strictEqual(G.bodyStats({ heightCm: 180, weight: 81, units: 'kg' }).bmi, 25);
+  assert.strictEqual(G.bodyStats({ heightCm: 177.8, weight: 200, units: 'lb' }).bmi, 28.7);
+  assert.strictEqual(G.bodyStats({ weight: 200 }).bmi, null);
+});
+
+test('higher BMI: low-impact only, joint-friendly machine first, explained in coaching notes', () => {
+  const p = { ...base, age: 35, heightCm: 175, weight: 260, experience: 'advanced', primaryGoal: 'cardio', equipment: ['treadmill', 'bike', 'dumbbells'] };
+  const prog = G.generateProgram(p, { seed: 4 });
+  allItems(prog).forEach((it) => { const ex = byId[it.id]; if (ex) { assert.ok(!ex.impact, ex.name); assert.ok(ex.level <= 2, ex.name); } });
+  const cardioNames = prog.weeks[0].days.flatMap((d) => d.blocks.filter((b) => b.type === 'cardio').map((b) => b.items[0].name));
+  assert.match(cardioNames[0], /Stationary bike/);
+  assert.ok(prog.guidance.some((g) => /BMI 38/.test(g) && /low-impact/.test(g)));
+  assert.ok(!G.available(p).some((x) => x.level === 3 || x.impact));
+  assert.ok(G.available({ ...p, weight: 160 }).some((x) => x.level === 3), 'advanced moves return at a lower BMI');
+});
+
+test('low BMI trims cardio; missing height is flagged', () => {
+  const cardioMin = (pr) => pr.weeks[0].days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'cardio').reduce((x, b) => x + b.minutes, 0), 0);
+  const p = { ...base, primaryGoal: 'fatLoss', heightCm: 183, weight: 125 };
+  assert.ok(cardioMin(G.generateProgram(p, { seed: 7 })) < cardioMin(G.generateProgram({ ...p, weight: 180 }, { seed: 7 })));
+  assert.ok(G.generateProgram(p, { seed: 7 }).guidance.some((g) => /talk with a doctor/.test(g)));
+  assert.ok(G.generateProgram(base, { seed: 7 }).guidance.some((g) => /Add your height/.test(g)));
+});
+
+// ---- Planet Fitness equipment
+const { EQUIPMENT } = require('../js/exercises.js');
+test('a Planet Fitness profile gets machine exercises it can do, with loads to track', () => {
+  const pfKeys = EQUIPMENT.filter((e) => e.pf).map((e) => e.key);
+  const p = { ...base, equipment: pfKeys, experience: 'beginner' };
+  const items = allItems(G.generateProgram(p, { seed: 12 })).filter((i) => i.track);
+  items.forEach((it) => byId[it.id].needs.forEach((k) => assert.ok(G.hasEquipment(p, k), it.name)));
+  const machines = items.filter((it) => byId[it.id].needs.some((k) => EQUIPMENT.find((e) => e.key === k && e.group === 'machine')));
+  assert.ok(machines.length > 0, 'uses gym machines');
+  machines.filter((it) => !byId[it.id].assist).forEach((it) => assert.ok(it.loaded, it.name));
+  assert.ok(!pfKeys.includes('pullupBar'));
+});
+
+test('assisted pull-up machine: progress means less help', () => {
+  const prog = { id: 'x', createdAt: new Date().toISOString(), weeks: [{ days: [{ blocks: [{ type: 'strength', items: [{ id: 'assisted-pullup-machine', name: 'Assisted pull-up machine', track: true, sets: 3, dose: '8-12' }] }] }] }] };
+  const rv = G.analyze(base, prog, [logFor(prog, 0, () => ({ weight: 50, reps: 12, done: true }))]);
+  assert.strictEqual(rv.targets['assisted-pullup-machine'], 45);
+  assert.match(rv.exercises['assisted-pullup-machine'].suggestion.text, /less help/);
+});
+
+// ---- swaps
+test('equipment swap options and named exercises', () => {
+  const o = G.equipmentSwapOptions(base, 'squat', 'legPress', []);
+  assert.deepStrictEqual(o.same.map((x) => x.id), ['leg-press']);
+  assert.strictEqual(G.equipmentSwapOptions(base, 'squat', 'treadmill', []).same.length, 0);
+  const n = G.namedItem({ id: 'goblet-squat', sets: 3, dose: '8-12', pattern: 'squat' }, '  Hack Squat! ');
+  assert.deepStrictEqual([n.id, n.name, n.sets, n.pattern, n.named], ['named-hack-squat', 'Hack Squat!', 3, 'squat', true]);
+});
+
+test('an exercise swapped out and kept is left out of the next block', () => {
+  const prog = G.generateProgram(base, { seed: 7 });
+  const lift = firstLoaded(prog);
+  const swapped = (it) => ({ weight: 20, reps: 8, done: true });
+  const l = logFor(prog, 0, swapped);
+  const it = l.blocks.flatMap((b) => b.items).find((x) => x.id === lift.id);
+  Object.assign(it, { id: 'leg-press', name: 'Leg press', swappedFrom: lift.id, swappedFromName: lift.name, swapKeep: true });
+  const rv = G.analyze({ ...base, equipment: base.equipment.concat('legPress') }, prog, [l]);
+  assert.ok(rv.avoid.includes(lift.id));
+  assert.ok(rv.changes.some((c) => c.includes(lift.name)));
+  const next = G.generateProgram({ ...base, equipment: base.equipment.concat('legPress') }, { seed: 8, review: rv });
+  assert.ok(!allItems(next).some((i) => i.id === lift.id));
+});
+
+// ---- cardio minutes
+function cardioLog(prog, d, did, extra) {
+  const l = logFor(prog, d, () => ({ weight: 20, reps: 8, done: true }));
+  l.blocks.forEach((b) => { if (b.type === 'cardio') { const planned = prog.weeks[0].days[d].blocks.find((x) => x.type === 'cardio').minutes; b.log = { sugMin: planned, min: did(planned), done: true }; } });
+  return Object.assign(l, extra);
+}
+const cardioMinutes = (pr) => pr.weeks[0].days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'cardio').reduce((x, b) => x + b.minutes, 0), 0);
+
+test('doing more cardio than planned gives cardio more time next block', () => {
+  const p = { ...base, primaryGoal: 'fatLoss' };
+  const prog = G.generateProgram(p, { seed: 7 });
+  const rv = G.analyze(p, prog, [0, 1, 2].map((d) => cardioLog(prog, d, (m) => m + 8)));
+  assert.strictEqual(rv.cardioAdj, 1);
+  assert.strictEqual(rv.cardio.recent.length, 3);
+  assert.ok(rv.notes.some((n) => /more cardio than planned/.test(n)));
+  assert.ok(cardioMinutes(G.generateProgram(p, { seed: 7, review: rv })) > cardioMinutes(prog));
+  assert.strictEqual(rv.setsAdj, 0, 'extra cardio does not add lifting sets');
+});
+
+test('falling short on cardio trims it; unticked cardio is ignored', () => {
+  const p = { ...base, primaryGoal: 'fatLoss' };
+  const prog = G.generateProgram(p, { seed: 7 });
+  const short = G.analyze(p, prog, [0, 1, 2].map((d) => cardioLog(prog, d, (m) => Math.round(m / 2))));
+  assert.strictEqual(short.cardioAdj, -1);
+  assert.ok(cardioMinutes(G.generateProgram(p, { seed: 7, review: short })) < cardioMinutes(prog));
+  const unticked = [0, 1].map((d) => { const l = cardioLog(prog, d, (m) => 1); l.blocks.forEach((b) => { if (b.log) b.log.done = false; }); return l; });
+  assert.strictEqual(G.analyze(p, prog, unticked).cardioAdj, 0);
+});

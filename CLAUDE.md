@@ -22,6 +22,10 @@ Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. 
 - `tests/` - `cloud.test.js` + `fake-supabase.js` (accounts and sync against an in-memory stand-in), `generator.test.js` (program rules, progress review, how-to coverage), `ui-smoke.test.js`.
 
 ## Data notes
+- Profile: `heightCm` (optional) + `weight`/`units` give `bodyStats()` -> BMI, used in `lowImpactOnly`, `effectiveLevel`, cardio share and guidance.
+- Equipment entries have `group` (free / cardio / machine) and `pf` (typical Planet Fitness). Exercises may have `iso` (picked after compound moves) and `assist` (weight helps; progress = less weight).
+- Workout cardio blocks carry `log: { sugMin, min, done }` (planned vs. done minutes); extra cardio is its own block with `extra: true`. `analyze()` returns `cardioAdj`/`cardio` from these.
+- Swapped items carry `swappedFrom`, `swappedFromName`, `swapKeep`. User-named exercises have ids `named-<slug>` (`namedItem()`), no how-to entry.
 - A logged set is `{ sugWeight, sugReps, weight, reps, done }`: what the app suggested and what the person did. `analyze()` compares them.
 - `state.drafts[profileId]` is the workout in progress (one per profile). Items added through "Want to do more?" carry `extra: true`; free-text ones also `custom: true`.
 - Logs with `kind: 'activity'` are other activity (name + minutes, no blocks); they count toward active minutes, not planned sessions.

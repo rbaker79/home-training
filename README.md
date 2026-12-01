@@ -28,9 +28,9 @@ How saving works: every change is stored on the device immediately and sent to t
 
 ## How to use
 
-1. **Profiles** - add a profile for each person: age, weight, experience, main goal, other goals, days/week, session length, equipment, and any joints to go easy on.
+1. **Profiles** - add a profile for each person: age, height, weight, experience, main goal, other goals, days/week, session length, equipment, and any joints to go easy on. *I train at Planet Fitness* ticks the equipment most Planet Fitness clubs have; untick anything your club lacks.
 2. **Today** - shows only the next session, so you can focus on one day. *Start workout* opens it.
-3. **In a workout** - each set is pre-filled with a suggested weight and reps. Use − / + (or type) to change them to what you actually did, then tick the set. You can add or remove sets. Both the suggestion and what you did are saved.
+3. **In a workout** - each set is pre-filled with a suggested weight and reps. Use − / + (or type) to change them to what you actually did, then tick the set. You can add or remove sets. Both the suggestion and what you did are saved. **Swap** on any lift replaces it for today (or the rest of the block): same-muscle alternatives, anything that uses a piece of equipment you pick, or an exercise you type in. Cardio shows the planned minutes: adjust to what you actually did (more or less) and tick it; cardio can also be swapped to another machine or something you name.
 4. **Want to do more?** - at the bottom of a workout, ask for an extra strength, core, cardio or stretch item, or record anything else you did. Outside a workout, *Did something else?* on the Today tab logs walks, rides, classes and so on.
 5. **Week** - the whole week at a glance with days collapsed; open a day to see details, *Swap* an exercise, or start a different session. *Build a different variation* gives a fresh mix.
 6. **Progress** - weekly consistency, active minutes, suggested-vs-done for every past workout, body-weight trend, last/best load per lift, and history.
@@ -43,9 +43,10 @@ How saving works: every change is stored on the device immediately and sent to t
 | --- | --- |
 | Main goal + other goals | Splits each session's time between strength, cardio and mobility (main goal weighted 2x the others). Fat loss counts half toward strength, half toward cardio. |
 | Main goal | Sets/reps/rest: strength 3-4 x 6-12, fat loss 3 x 10-15 with short rests and paired exercises, general health/cardio 2-3 x 10-12. |
+| Height + weight | BMI 30+: low-impact cardio only (bike / elliptical first, treadmill as walking). BMI 35+: also no advanced exercises and gentler intervals. Under 18.5: less cardio, more strength. BMI is a rough guide and is only used for these adjustments. |
 | Age | 50+: longer warm-up, low-impact cardio only. 60+: higher reps, longer rests, balance drill in warm-up. 65+: no advanced exercises. Heart-rate zones from 208 - 0.7 x age. |
 | Experience | Limits exercise difficulty; beginners stop further from failure. |
-| Equipment | Only exercises you can do are chosen; weighted versions preferred. A cardio machine is used for steady and interval work, otherwise a bodyweight circuit. |
+| Equipment | Home kit and gym machines (Planet Fitness list included). Only exercises you can do are chosen; compound moves are preferred over single-joint machines; weighted versions preferred. A cardio machine is used for steady and interval work, otherwise a bodyweight circuit. |
 | Limitations | Exercises that commonly aggravate that area are excluded. |
 | Days per week | 2-3 days: full-body sessions A/B/C. 4+ days: adds cardio-and-mobility-focused days. |
 
@@ -63,7 +64,11 @@ Everything is per profile, from that profile's own log.
 | In between | **Hold** the load and add a rep per set |
 | Went heavier than suggested and still hit every rep | **Move up** about 10% instead of 5% |
 | Chose lighter than suggested | **Hold** at the load you chose until every set reaches the top |
-| Extra work added in 2 of the last 3 sessions | Next block has one more set per lift |
+| Extra strength work added in 2 of the last 3 sessions | Next block has one more set per lift |
+| Cardio done 10%+ over plan in each of the last 2-3 logged sessions | Next block gives cardio a bigger share of each session |
+| Cardio 15%+ short in 2 of the last 3 | Next block trims cardio (unticked cardio is ignored) |
+| An exercise swapped out and kept, or swapped out twice | Left out of the next block; the replacement is preferred |
+| Assisted pull-up machine, all reps done | Less assistance next time |
 | Exercise skipped the last two times | **Swap** it out |
 | Last 3 sessions rated 9-10 effort / 4 or less | Next block has one fewer / one more set per lift |
 | Under 60% of planned sessions after 2+ weeks | Suggests fewer days or shorter sessions |

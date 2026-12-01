@@ -1,6 +1,6 @@
 /* UI: renders views from state and handles events. No framework - template strings + event delegation. */
 (function () {
-  const { EQUIPMENT, LIMITATIONS, GOALS, EXERCISES, HOWTO, store } = HT;
+  const { EQUIPMENT, EQUIPMENT_GROUPS, LIMITATIONS, GOALS, EXERCISES, HOWTO, store } = HT;
   const root = document.getElementById('app');
   // ---------- accounts + cloud saving (optional; needs js/config.js filled in)
   const cfg = HT.CONFIG || {};
@@ -12,7 +12,7 @@
   if (cloud.enabled) auth.mode = cloud.session() ? 'in' : (localStorage.getItem(LOCAL_FLAG) ? 'local' : 'out');
   store.setScope(auth.mode === 'in' ? cloud.session().user.id : '');
   let state = store.load();
-  const ui = { tab: 'today', week: null, editingId: null, swap: null, confirm: null, detail: null, openDay: null, flash: '' };
+  const ui = { tab: 'today', week: null, editingId: null, swap: null, confirm: null, detail: null, openDay: null, flash: '', swapEq: null, swapKeep: false };
 
   // ---------- helpers
   const h = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -180,6 +180,100 @@
       <p class="muted small">Copying brings every profile on this device. You can delete the ones that are not yours under Profiles.</p></section>`;
   }
 
+  const fmtHeight = (p) => {
+    if (!p.heightCm) return '';
+    if (p.units === 'kg') return Math.round(p.heightCm) + ' cm';
+    const inches = Math.round(p.heightCm / 2.54); return `${Math.floor(inches / 12)}' ${inches % 12}"`;
+  };
+  const PF_KEYS = EQUIPMENT.filter((e) => e.pf).map((e) => e.key);
+
+  // ---------- swapping an exercise (week view: whole block; workout: today, optionally the rest of the block)
+  const STRENGTH_EQUIPMENT = EQUIPMENT.filter((e) => !e.cardio);
+  function swapPanel(it, mode, attrs, exclude) {
+    const p = profile();
+    const pick = (x) => `<button type="button" class="chip" data-action="swap-pick" data-mode="${mode}" ${attrs} data-ex="${x.id}">${h(x.name)}</button>`;
+    const alts = it.pattern ? HT.alternatives(p, it.pattern, exclude) : [];
+    let byEq = '';
+    if (ui.swapEq) {
+      const label = (EQUIPMENT.find((e) => e.key === ui.swapEq) || { label: ui.swapEq }).label;
+      const o = HT.equipmentSwapOptions(p, it.pattern, ui.swapEq, exclude);
+      byEq = o.same.length || o.other.length
+        ? `${o.same.length ? `<div class="swaprow">${o.same.map(pick).join('')}</div>` : `<p class="muted small">Nothing with the ${h(label.toLowerCase())} works the same muscles. Other options:</p>`}
+           ${!o.same.length ? `<div class="swaprow">${o.other.slice(0, 8).map(pick).join('')}</div>` : ''}`
+        : `<p class="muted small">No exercises in the app use the ${h(label.toLowerCase())} - type what you'll do below.</p>`;
+    }
+    return `<div class="swap">
+      ${alts.length ? `<p class="swaplabel">Same muscles, your equipment</p><div class="swaprow">${alts.map(pick).join('')}</div>` : ''}
+      <p class="swaplabel">Use a different piece of equipment</p>
+      <div class="swaprow">${STRENGTH_EQUIPMENT.map((e) => `<button type="button" class="chip small ${ui.swapEq === e.key ? 'on' : ''}" data-action="swap-eq" data-eq="${e.key}">${h(e.label)}</button>`).join('')}</div>
+      ${byEq}
+      <p class="swaplabel">Or name it yourself</p>
+      <form data-form="swap-name" class="inline2">
+        <input name="name" required maxlength="60" placeholder="e.g. Hack squat, cable curl" autocomplete="off" aria-label="Exercise name">
+        <input type="hidden" name="mode" value="${mode}">${attrs.replace(/data-(\w+)="([^"]*)"/g, '<input type="hidden" name="$1" value="$2">')}
+        <button class="btn small">Use it</button>
+      </form>
+      ${mode === 'workout' && !it.extra ? `<label class="keep"><input type="checkbox" data-change="swap-keep" ${ui.swapKeep ? 'checked' : ''}> Keep this swap for the rest of this block</label>` : ''}
+      ${mode === 'program' ? '<p class="muted small">Applies to all 4 weeks.</p>' : ''}
+    </div>`;
+  }
+
+  // make(item) returns the replacement program item. Keeps sets/rest; remembers what it replaced.
+  function applySwap(d, make) {
+    const prog = program();
+    const mark = (orig, repl, keep) => Object.assign(repl, {
+      sets: orig.sets, swappedFrom: orig.swappedFrom || orig.id, swappedFromName: orig.swappedFromName || orig.name, swapKeep: keep,
+    });
+    if (d.mode === 'program') {
+      const day = Number(d.d), bi = Number(d.bi), ii = Number(d.ii);
+      prog.weeks.forEach((wk) => { const items = wk.days[day].blocks[bi].items; items[ii] = mark(items[ii], make(items[ii]), true); });
+    } else {
+      const dr = activeDraft(); const old = dr.blocks[d.b].items[d.i];
+      const base = { id: old.id, name: old.name, pattern: old.pattern, dose: old.dose, rest: old.rest, note: old.note, loaded: old.loaded, track: true, extra: old.extra, sets: old.sets.length };
+      const repl = make(base);
+      if (!old.extra) Object.assign(repl, { swappedFrom: old.swappedFrom || old.id, swappedFromName: old.swappedFromName || old.name, swapKeep: !!ui.swapKeep });
+      dr.blocks[d.b].items[d.i] = draftItem(repl, review());
+      if (ui.swapKeep && !old.extra) { // also change the plan for this day in every week
+        prog.weeks.forEach((wk) => wk.days[dr.day].blocks.forEach((b) => b.items.forEach((x, k) => {
+          if (x.id === old.id) b.items[k] = mark(x, make(x), true);
+        })));
+      }
+    }
+    ui.swap = null; ui.swapEq = null; ui.swapKeep = false;
+    commit();
+  }
+
+  // Cardio: swap the machine for another one, or something the person names.
+  function cardioSwapPanel(b, bi) {
+    return `<div class="swap">
+      <p class="swaplabel">Use a different machine</p>
+      <div class="swaprow">${HT.CARDIO_MACHINES.map((k) => `<button type="button" class="chip" data-action="cardio-swap" data-b="${bi}" data-eq="${k}">${h(HT.MACHINE_NAMES[k])}</button>`).join('')}</div>
+      <p class="swaplabel">Or name it yourself</p>
+      <form data-form="swap-name" class="inline2">
+        <input name="name" required maxlength="60" placeholder="e.g. Outdoor walk, swim" autocomplete="off" aria-label="Cardio activity">
+        <input type="hidden" name="mode" value="cardio"><input type="hidden" name="b" value="${bi}">
+        <button class="btn small">Use it</button>
+      </form>
+      <p class="muted small">Same planned time. Log what you actually did below.</p>
+    </div>`;
+  }
+  function swapCardio(bi, label) {
+    const b = activeDraft().blocks[bi]; const first = b.items[0] || {};
+    const single = b.items.length === 1 && /: /.test(first.name || '');
+    b.swappedFrom = b.swappedFrom || b.items.map((x) => x.name).join(', ');
+    b.items = [{ id: 'cardio-swap', name: single ? `${label}: ${first.name.split(': ').slice(1).join(': ')}` : `${label}: steady pace`,
+      dose: single ? first.dose : `${b.log.sugMin} min`, note: single ? first.note : 'Conversational pace.', done: false, extra: !!b.extra, minutes: first.minutes || 0 }];
+    ui.swap = null; commit();
+  }
+
+  // Cardio log: planned minutes vs. what was done.
+  function cardioStatus(log) {
+    const diff = Math.round((Number(log.min) || 0) - log.sugMin);
+    if (!log.done) return 'Did more or less? Change the minutes, then tick.';
+    if (!diff) return 'Completed as planned.';
+    return diff < 0 ? `${-diff} min less than planned.` : `${diff} min more than planned.`;
+  }
+
   // ---------- views
   function render() {
     if (auth.mode === 'out') { root.innerHTML = viewAuth(); return; }
@@ -262,9 +356,10 @@
     return `
       <section class="card">
         <h1>${h(p.name)}'s program</h1>
-        <p class="muted">${h(p.age)} yrs · ${h(p.weight)} ${h(p.units)} · ${h(p.experience)} · ${p.daysPerWeek} days × ${p.sessionMin} min<br>
+        <p class="muted">${h(p.age)} yrs · ${p.heightCm ? h(fmtHeight(p)) + ' · ' : ''}${h(p.weight)} ${h(p.units)} · ${h(p.experience)} · ${p.daysPerWeek} days × ${p.sessionMin} min<br>
         Main goal: <strong>${h(goalLabel(p.primaryGoal))}</strong>${p.otherGoals.length ? ` · also ${p.otherGoals.map((g) => h(goalLabel(g).toLowerCase())).join(', ')}` : ''}</p>
         ${splitBar(prog.summary)}
+        ${!p.heightCm ? `<p class="notice">Add your height so the plan can take your build into account. <button class="link" data-action="edit-profile" data-id="${p.id}">Add height</button></p>` : ''}
         ${allDone ? `<p class="notice">Block complete. <button class="btn small" data-action="next-block">Build the next block from my history</button></p>` : ''}
         ${prog.changes && prog.changes.length ? `<details class="changes"><summary>What changed from your last block (${prog.changes.length})</summary><ul class="tips">${prog.changes.map((c) => `<li>${h(c)}</li>`).join('')}</ul></details>` : ''}
       </section>
@@ -287,6 +382,7 @@
     return `<section class="card">
       <h2>Updates from your log</h2>
       <p class="muted small">${rv.adherence.done} of ${rv.adherence.expected} planned sessions logged so far this block${rv.avgRpe ? ` · recent effort ${rv.avgRpe}/10` : ''} · ${rv.activeMinutes7d} active min in the last 7 days</p>
+      ${rv.cardio && rv.cardio.recent.length ? `<p class="muted small">Cardio, last ${rv.cardio.recent.length} logged: ${rv.cardio.recent.map((c) => `${c.did} of ${c.plan} min`).join(' · ')}</p>` : ''}
       ${rv.notes.length ? `<ul class="tips">${rv.notes.map((n) => `<li>${h(n)}</li>`).join('')}</ul>` : ''}
       ${rows.length ? `<table class="updates"><thead><tr><th>Exercise</th><th>Did last time</th><th>Next time</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${h(r.name)}</td>
@@ -359,7 +455,7 @@
             const target = sug && sug.target != null ? sug.target : it.target;
             return `<li>
               <div class="row">${nameBtn(it)}<span class="dose">${it.sets ? `${it.sets} × ` : ''}${h(it.dose)}${target ? ` @ ${h(target)} ${h(profile().units)}` : ''}${it.rest ? ` · rest ${it.rest}s` : ''}</span>
-              ${it.track ? `<button class="link" data-action="swap-open" data-key="${key}">Swap</button>` : ''}</div>
+              ${it.track ? `<button class="link" data-action="swap-open" data-key="${key}">${ui.swap === key ? 'Close' : 'Swap'}</button>` : ''}</div>
               <div class="cue">${h(it.note)}</div>
               ${ui.swap === key ? swapPicker(it, w, d, bi, ii) : ''}
             </li>`; }).join('')}</ul>
@@ -368,17 +464,12 @@
   }
 
   function swapPicker(it, w, d, bi, ii) {
-    const prog = program();
-    const inDay = prog.weeks[w].days[d].blocks[bi].items.map((x) => x.id);
-    const alts = HT.alternatives(profile(), it.pattern, inDay);
-    if (!alts.length) return `<div class="swap muted">No alternatives for your equipment.</div>`;
-    return `<div class="swap">Replace with: ${alts.map((a) =>
-      `<button class="chip" data-action="swap-do" data-d="${d}" data-bi="${bi}" data-ii="${ii}" data-ex="${a.id}">${h(a.name)}</button>`).join('')}
-      <span class="muted small">Applies to all 4 weeks.</span></div>`;
+    const inDay = program().weeks[w].days[d].blocks[bi].items.map((x) => x.id);
+    return swapPanel(it, 'program', `data-d="${d}" data-bi="${bi}" data-ii="${ii}"`, inDay);
   }
 
   function viewWorkout() {
-    const dr = activeDraft(); const p = profile();
+    const dr = activeDraft(); const p = profile(); const rvNow = review();
     const tracked = dr.blocks.flatMap((b) => b.items).filter((it) => it.sets);
     const total = tracked.reduce((a, it) => a + it.sets.length, 0);
     const ticked = tracked.reduce((a, it) => a + it.sets.filter((s) => s.done).length, 0);
@@ -390,15 +481,33 @@
     const extraTag = (it) => it.extra ? ' <span class="badge">extra</span>' : '';
     const removeBtn = (it, bi, ii) => it.extra ? `<button type="button" class="link" data-action="extra-remove" ${at(bi, ii)}>Remove</button>` : '';
 
+    const plain = (it, bi, ii) => `<div class="simple plainitem"><span>${nameBtn(it)}${extraTag(it)} <span class="dose">${h(it.dose)}</span><span class="cue">${h(it.note)}</span></span>${removeBtn(it, bi, ii)}</div>`;
+    const cardioLog = (b, bi) => {
+      const last = rvNow.cardio && rvNow.cardio.last;
+      return `<div class="cardiolog">
+        <div class="plan">Planned: ${b.log.sugMin} min${b.swappedFrom ? ` · swapped from ${h(b.swappedFrom)}` : ''}${last && !b.extra ? ` · last time you did ${last.did} of ${last.plan} min` : ''}</div>
+        <div class="setrow cardiorow ${b.log.done ? 'isdone' : ''}">
+          <span class="setn">Min</span>
+          <div class="stepper">
+            <button type="button" data-action="cardio-step" data-b="${bi}" data-d="-1" aria-label="Less">−</button>
+            <input type="number" inputmode="numeric" min="0" max="600" value="${h(b.log.min)}" data-input="cardio" data-b="${bi}" aria-label="Minutes done">
+            <button type="button" data-action="cardio-step" data-b="${bi}" data-d="1" aria-label="More">+</button></div>
+          <span class="status">${h(cardioStatus(b.log))}</span>
+          <button type="button" class="donebtn ${b.log.done ? 'on' : ''}" data-action="cardio-done" data-b="${bi}" aria-pressed="${b.log.done}" aria-label="Cardio done">✓</button>
+        </div>
+      </div>`;
+    };
     const lift = (it, bi, ii) => {
       const s0 = it.sets[0] || {};
       const plan = s0.sugReps !== '' && s0.sugReps != null ? `Suggested: ${s0.sugWeight !== '' && s0.sugWeight != null ? h(s0.sugWeight) + ' ' + h(p.units) + ' × ' : ''}${h(s0.sugReps)} ${it.unit}` : '';
       return `<div class="lift">
-        <div class="row">${nameBtn(it)}${extraTag(it)}<span class="dose">${h(it.dose)}${it.rest ? ` · rest ${it.rest}s` : ''}</span></div>
-        <div class="cue">${h(it.note)}</div>
+        <div class="row">${nameBtn(it)}${extraTag(it)}<span class="dose">${h(it.dose)}${it.rest ? ` · rest ${it.rest}s` : ''}</span>
+          <button type="button" class="link" data-action="swap-open" data-key="w-${bi}-${ii}">${ui.swap === `w-${bi}-${ii}` ? 'Close' : 'Swap'}</button></div>
+        ${ui.swap === `w-${bi}-${ii}` ? swapPanel(it, 'workout', `data-b="${bi}" data-i="${ii}"`, dr.blocks.flatMap((x) => x.items.map((y) => y.id))) : ''}
+        <div class="cue">${h(it.note)}${it.swappedFromName ? ` <span class="muted">(instead of ${h(it.swappedFromName)})</span>` : ''}</div>
         ${it.tip ? `<div class="tip">From your log: ${h(it.tip)}</div>` : ''}
         ${plan ? `<div class="plan">${plan} - change it to what you actually do</div>` : ''}
-        <div class="setrow sethead"><span></span><span>Weight${it.loaded ? ` (${h(p.units)})` : ' (optional)'}</span><span>${it.unit === 'sec' ? 'Seconds' : 'Reps'}</span><span>Done</span></div>
+        <div class="setrow sethead"><span></span><span>${it.assist ? `Help (${h(p.units)})` : `Weight${it.loaded ? ` (${h(p.units)})` : ' (optional)'}`}</span><span>${it.unit === 'sec' ? 'Seconds' : 'Reps'}</span><span>Done</span></div>
         ${it.sets.map((s, si) => `<div class="setrow ${s.done ? 'isdone' : ''}">
           <span class="setn">${si + 1}</span>
           ${stepper(bi, ii, si, 'weight', s.weight, it.loaded ? p.units : '-')}
@@ -423,8 +532,11 @@
       <p class="muted">Suggested weights and reps are filled in. Adjust each set to what you actually did, then tick it. Everything saves as you go.</p>
     </section>
     ${dr.blocks.map((b, bi) => `<section class="card block ${b.type}">
-      <h3>${h(b.title)}</h3>${b.note ? `<p class="muted small">${h(b.note)}</p>` : ''}
-      ${b.items.map((it, ii) => it.sets ? lift(it, bi, ii) : it.custom ? custom(it, bi, ii) : simple(it, bi, ii)).join('')}
+      <div class="blockhead"><h3>${h(b.title)}</h3>${b.log ? `<button type="button" class="link" data-action="swap-open" data-key="c-${bi}">${ui.swap === `c-${bi}` ? 'Close' : 'Swap'}</button>` : ''}</div>
+      ${b.note ? `<p class="muted small">${h(b.note)}</p>` : ''}
+      ${b.log && ui.swap === `c-${bi}` ? cardioSwapPanel(b, bi) : ''}
+      ${b.items.map((it, ii) => it.sets ? lift(it, bi, ii) : it.custom ? custom(it, bi, ii) : b.log ? plain(it, bi, ii) : simple(it, bi, ii)).join('')}
+      ${b.log ? cardioLog(b, bi) : ''}
     </section>`).join('')}
     <section class="card">
       <h3>Want to do more?</h3>
@@ -449,7 +561,7 @@
     </section>
     <section class="card">
       <h3>Finish</h3>
-      <p class="muted small">${ticked} of ${total} sets ticked. Sets you leave unticked are saved as not done.</p>
+      <p class="muted small">${ticked} of ${total} sets ticked${dr.blocks.some((b) => b.log && !b.log.done) ? ' · cardio not ticked yet' : ''}. Anything left unticked is saved as not done.</p>
       <div class="grid2">
         <label>How hard was it? (1 easy - 10 max)
           <select data-input="meta" data-f="rpe"><option value="">-</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${String(dr.rpe) === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -520,11 +632,12 @@
         <h2>History</h2>
         ${logs.length ? `<ul class="history">${logs.slice().reverse().map((l) => `<li>
           <div><strong>${h(fmtDate(l.date))}</strong> · ${h(l.name)} <span class="muted">${l.kind === 'activity' ? `· ${l.minutes} min · other activity` : `· week ${l.week + 1}`}${l.rpe ? ` · effort ${h(l.rpe)}/10` : ''}</span>${l.notes ? `<div class="cue">${h(l.notes)}</div>` : ''}
-          ${l.blocks.length ? `<details class="logdetail"><summary>Suggested vs. done</summary><ul>${l.blocks.flatMap((b) => b.items).filter((it) => it.sets || it.custom).map((it) => {
+          ${l.blocks.length ? `<details class="logdetail"><summary>Suggested vs. done</summary><ul>${l.blocks.flatMap((b) => b.log ? [{ cardioBlock: b }] : b.items.filter((it) => it.sets || it.custom)).map((it) => {
+            if (it.cardioBlock) { const b = it.cardioBlock; const nm = (b.items[0] || {}).name || b.title; return `<li>${h(nm)}${b.extra ? ' <span class="badge">extra</span>' : ''}: ${b.log.done ? `did ${h(b.log.min)} of ${b.log.sugMin} min` : 'not logged'}</li>`; }
             if (it.custom) return `<li>${h(it.name)} <span class="badge">extra</span> ${h(it.dose)}</li>`;
             const done = it.sets.filter((s) => s.done); const s0 = it.sets[0] || {};
             const fmt = (w, r) => `${w !== '' && w != null && Number(w) ? h(w) + ' × ' : ''}${h(r === '' || r == null ? '-' : r)}`;
-            return `<li>${h(it.name)}${it.extra ? ' <span class="badge">extra</span>' : ''}: ${done.length ? `did ${done.map((s) => fmt(s.weight, s.reps)).join(', ')}` : 'skipped'}${s0.sugReps !== undefined && s0.sugReps !== '' ? ` <span class="muted">(suggested ${it.sets.length} sets of ${fmt(s0.sugWeight, s0.sugReps)})</span>` : ''}</li>`;
+            return `<li>${h(it.name)}${it.swappedFromName ? ` <span class="muted">(for ${h(it.swappedFromName)})</span>` : ''}${it.extra ? ' <span class="badge">extra</span>' : ''}: ${done.length ? `did ${done.map((s) => fmt(s.weight, s.reps)).join(', ')}` : 'skipped'}${s0.sugReps !== undefined && s0.sugReps !== '' ? ` <span class="muted">(suggested ${it.sets.length} sets of ${fmt(s0.sugWeight, s0.sugReps)})</span>` : ''}</li>`;
           }).join('')}</ul></details>` : ''}</div>
           <button class="link" data-action="del-log" data-id="${l.id}">${ui.confirm === 'log-' + l.id ? 'Confirm' : 'Delete'}</button></li>`).join('')}</ul>` : `<p class="muted">Nothing logged yet.</p>`}
       </section>`;
@@ -549,7 +662,7 @@
   }
 
   function profileForm(p) {
-    const v = p || { name: '', age: '', weight: '', units: 'lb', experience: 'beginner', primaryGoal: 'mobility', otherGoals: [], daysPerWeek: 3, sessionMin: 45, equipment: [], limitations: [] };
+    const v = p || { name: '', age: '', weight: '', heightCm: null, units: 'lb', experience: 'beginner', primaryGoal: 'mobility', otherGoals: [], daysPerWeek: 3, sessionMin: 45, equipment: [], limitations: [] };
     const opt = (val, label, cur) => `<option value="${val}" ${String(cur) === String(val) ? 'selected' : ''}>${label}</option>`;
     const checks = (name, list, cur) => `<div class="checks">${list.map((x) => `<label class="pill"><input type="checkbox" name="${name}" value="${x.key}" ${cur.includes(x.key) ? 'checked' : ''}><span>${h(x.label)}</span></label>`).join('')}</div>`;
     return `<form class="card" data-form="profile">
@@ -559,6 +672,12 @@
         <label>Age<input name="age" type="number" min="14" max="100" required value="${h(v.age)}"></label>
         <label>Body weight<input name="weight" type="number" min="1" step="any" required value="${h(v.weight)}"></label>
         <label>Units<select name="units">${opt('lb', 'lb', v.units)}${opt('kg', 'kg', v.units)}</select></label>
+        <div class="wide heightrow"><span class="lbl">Height</span>
+          <label class="inl"><input name="heightFt" type="number" min="3" max="8" value="${v.heightCm && v.units !== 'kg' ? Math.floor(Math.round(v.heightCm / 2.54) / 12) : ''}" aria-label="Feet"> ft</label>
+          <label class="inl"><input name="heightIn" type="number" min="0" max="11" value="${v.heightCm && v.units !== 'kg' ? Math.round(v.heightCm / 2.54) % 12 : ''}" aria-label="Inches"> in</label>
+          <span class="muted">or</span>
+          <label class="inl"><input name="heightCm" type="number" min="90" max="250" step="any" value="${v.heightCm && v.units === 'kg' ? Math.round(v.heightCm) : ''}" aria-label="Centimetres"> cm</label>
+        </div>
         <label>Training experience<select name="experience">
           ${opt('beginner', 'Beginner - new or returning', v.experience)}${opt('intermediate', 'Intermediate - 6+ months consistent', v.experience)}${opt('advanced', 'Advanced - 2+ years', v.experience)}</select></label>
         <label>Main goal<select name="primaryGoal">${GOALS.map((g) => opt(g.key, g.label, v.primaryGoal)).join('')}</select></label>
@@ -566,7 +685,10 @@
         <label>Session length<select name="sessionMin">${[20, 30, 45, 50, 60, 75].map((n) => opt(n, n + ' min', v.sessionMin)).join('')}</select></label>
       </div>
       <fieldset><legend>Other goals</legend>${checks('otherGoals', GOALS, v.otherGoals)}</fieldset>
-      <fieldset><legend>Equipment at home</legend>${checks('equipment', EQUIPMENT, v.equipment)}</fieldset>
+      <fieldset><legend>Equipment you can use</legend>
+        <p class="muted small">Tick what you have at home and at your gym. <button type="button" class="link" data-action="pf-preset">I train at Planet Fitness</button> ticks what most Planet Fitness clubs have - untick anything your club doesn't.</p>
+        ${EQUIPMENT_GROUPS.map((g) => `<p class="grouplabel">${h(g.label)}</p>${checks('equipment', EQUIPMENT.filter((e) => e.group === g.key), v.equipment)}`).join('')}
+      </fieldset>
       <fieldset><legend>Areas to go easy on</legend>${checks('limitations', LIMITATIONS, v.limitations)}</fieldset>
       <p class="muted small">${p ? 'Saving rebuilds the 4-week program from this profile. Your workout history is kept.' : 'Saving builds a 4-week program from this profile.'}</p>
       <div class="actions"><button class="btn">Save & build program</button>
@@ -589,7 +711,8 @@
     const r = rv.exercises[it.id];
     const sug = HT.suggestFor(it, r);
     return {
-      id: it.id, name: it.name, pattern: it.pattern, dose: it.dose, rest: it.rest, note: it.note, loaded: !!it.loaded, extra: !!it.extra,
+      id: it.id, name: it.name, pattern: it.pattern, dose: it.dose, rest: it.rest, note: it.note, loaded: !!it.loaded, assist: !!it.assist, extra: !!it.extra,
+      named: !!it.named, swappedFrom: it.swappedFrom, swappedFromName: it.swappedFromName, swapKeep: !!it.swapKeep,
       unit: /sec/.test(it.dose) ? 'sec' : 'reps', tip: r && r.suggestion ? r.suggestion.text : '',
       sets: Array.from({ length: it.sets }, () => ({ sugWeight: sug.weight, sugReps: sug.reps, weight: sug.weight, reps: sug.reps, done: false })),
     };
@@ -601,7 +724,8 @@
     state.drafts = state.drafts || {};
     state.drafts[state.activeId] = {
       profileId: state.activeId, programId: prog.id, week: w, day: d, name: day.name, minutes: day.minutes, rpe: '', notes: '',
-      blocks: day.blocks.map((b) => ({ title: b.title, type: b.type, note: b.note, items: b.items.map((it) => draftItem(it, rv)) })),
+      blocks: day.blocks.map((b) => Object.assign({ title: b.title, type: b.type, note: b.note, items: b.items.map((it) => draftItem(it, rv)) },
+        b.type === 'cardio' ? { log: { sugMin: b.minutes, min: b.minutes, done: false } } : {})),
     };
     ui.tab = 'today'; ui.flash = '';
   }
@@ -632,12 +756,14 @@
       const dr = activeDraft(); const items = dr.blocks.flatMap((b) => b.items);
       const extra = HT.extraItem(profile(), el.dataset.kind, { exclude: items.map((x) => x.id), patterns: items.map((x) => x.pattern).filter(Boolean) });
       if (!extra) { ui.flash = 'Nothing new to add of that kind with your equipment - use the form below to record your own.'; return render(); }
-      extraBlock(dr).items.push(draftItem(extra, review())); ui.flash = `Added: ${extra.name}.`; commit();
+      if (el.dataset.kind === 'cardio') dr.blocks.push({ title: 'Extra cardio', type: 'cardio', extra: true, items: [draftItem(extra, review())], log: { sugMin: extra.minutes, min: extra.minutes, done: false } });
+      else extraBlock(dr).items.push(draftItem(extra, review()));
+      ui.flash = `Added: ${extra.name}.`; commit();
     },
     'extra-remove': (el) => {
       const dr = activeDraft(); const b = dr.blocks[el.dataset.b];
       b.items.splice(Number(el.dataset.i), 1);
-      if (b.type === 'extra' && !b.items.length) dr.blocks.splice(Number(el.dataset.b), 1);
+      if ((b.type === 'extra' || b.extra) && !b.items.length) dr.blocks.splice(Number(el.dataset.b), 1);
       ui.flash = ''; commit();
     },
     week: (el) => { ui.week = Number(el.dataset.week); ui.swap = null; render(); },
@@ -647,18 +773,25 @@
     'detail-close': (el, ev) => { if (el.dataset.backdrop && ev.target !== el) return; ui.detail = null; render(); },
     walk: (el) => { const n = Number(el.dataset.step); ui.detail.step = n < 0 ? null : n; render(); },
     start: (el) => { ui.confirm = null; startWorkout(Number(el.dataset.week), Number(el.dataset.day)); commit(); window.scrollTo(0, 0); },
-    'swap-open': (el) => { ui.swap = ui.swap === el.dataset.key ? null : el.dataset.key; render(); },
-    'swap-do': (el) => {
-      const d = Number(el.dataset.d), bi = Number(el.dataset.bi), ii = Number(el.dataset.ii);
-      const ex = HT.EXERCISES.find((x) => x.id === el.dataset.ex);
-      program().weeks.forEach((wk) => { const items = wk.days[d].blocks[bi].items; items[ii] = HT.swapItem(profile(), items[ii], ex); });
-      ui.swap = null; commit();
+    'swap-open': (el) => { ui.swap = ui.swap === el.dataset.key ? null : el.dataset.key; ui.swapEq = null; ui.swapKeep = false; render(); },
+    'swap-eq': (el) => { ui.swapEq = ui.swapEq === el.dataset.eq ? null : el.dataset.eq; render(); },
+    'swap-pick': (el) => { const ex = EXERCISES.find((x) => x.id === el.dataset.ex); if (ex) applySwap(el.dataset, (it) => HT.swapItem(profile(), it, ex)); },
+    'cardio-swap': (el) => swapCardio(Number(el.dataset.b), HT.MACHINE_NAMES[el.dataset.eq]),
+    'cardio-step': (el) => { const log = activeDraft().blocks[el.dataset.b].log; log.min = Math.max(0, (Number(log.min) || 0) + Number(el.dataset.d)); commit(); },
+    'cardio-done': (el) => { const log = activeDraft().blocks[el.dataset.b].log; log.done = !log.done; commit(); },
+    'pf-preset': () => {
+      const boxes = root.querySelectorAll ? root.querySelectorAll('input[name="equipment"]') : [];
+      Array.prototype.forEach.call(boxes, (box) => { if (PF_KEYS.includes(box.value)) box.checked = true; });
     },
     finish: () => {
       const dr = activeDraft();
-      const extraMin = dr.blocks.flatMap((b) => b.items).filter((it) => it.extra).reduce((a, it) => a + (Number(it.minutes) || (it.sets ? it.sets.length * 2 : 0)), 0);
+      // Minutes = plan, with cardio replaced by what was actually done, plus any extra work.
+      const cardioBlocks = dr.blocks.filter((b) => b.log);
+      const plannedCardio = cardioBlocks.filter((b) => !b.extra).reduce((a, b) => a + b.log.sugMin, 0);
+      const doneCardio = cardioBlocks.filter((b) => b.log.done).reduce((a, b) => a + (Number(b.log.min) || 0), 0);
+      const extraOther = dr.blocks.filter((b) => !b.log).flatMap((b) => b.items).filter((it) => it.extra).reduce((a, it) => a + (Number(it.minutes) || (it.sets ? it.sets.length * 2 : Number(it.setsDone) * 2 || 0)), 0);
       dr.blocks.forEach((b) => b.items.forEach((it) => { delete it.tip; }));
-      state.logs.push(Object.assign({ id: uid(), date: today() }, dr, { minutes: dr.minutes + extraMin }));
+      state.logs.push(Object.assign({ id: uid(), date: today() }, dr, { minutes: Math.max(0, dr.minutes - plannedCardio + doneCardio + extraOther) }));
       delete state.drafts[state.activeId]; ui.tab = 'today'; ui.week = null; ui.flash = ''; commit(); window.scrollTo(0, 0);
     },
     discard: () => { if (ui.confirm !== 'discard') { ui.confirm = 'discard'; return render(); } delete state.drafts[state.activeId]; ui.confirm = null; ui.tab = 'today'; commit(); },
@@ -703,13 +836,22 @@
     ev.preventDefault();
     const form = ev.target; const fd = new FormData(form);
     if (form.dataset.form === 'auth') return submitAuth(fd);
+    if (form.dataset.form === 'swap-name') {
+      const name = String(fd.get('name') || '').trim();
+      if (!name) return;
+      if (fd.get('mode') === 'cardio') return swapCardio(Number(fd.get('b')), name);
+      return applySwap({ mode: fd.get('mode'), b: fd.get('b'), i: fd.get('i'), d: fd.get('d'), bi: fd.get('bi'), ii: fd.get('ii') }, (it) => HT.namedItem(it, name));
+    }
     if (form.dataset.form === 'profile') {
+      const cm = Number(fd.get('heightCm')); const ft = Number(fd.get('heightFt')); const inch = Number(fd.get('heightIn'));
+      const heightCm = cm > 0 ? cm : (ft > 0 || inch > 0) ? Math.round((ft * 30.48 + inch * 2.54) * 10) / 10 : null;
       const id = fd.get('id') || uid();
       const p = {
         id, name: String(fd.get('name')).trim() || 'Me', age: Number(fd.get('age')), weight: Number(fd.get('weight')), units: fd.get('units'),
         experience: fd.get('experience'), primaryGoal: fd.get('primaryGoal'),
         otherGoals: fd.getAll('otherGoals').filter((g) => g !== fd.get('primaryGoal')),
         daysPerWeek: Number(fd.get('daysPerWeek')), sessionMin: Number(fd.get('sessionMin')),
+        heightCm: heightCm && heightCm >= 90 && heightCm <= 250 ? heightCm : null,
         equipment: fd.getAll('equipment'), limitations: fd.getAll('limitations'),
       };
       const i = state.profiles.findIndex((x) => x.id === id);
@@ -767,6 +909,7 @@
       });
     }
     else if (el.dataset.input === 'item') dr.blocks[el.dataset.b].items[el.dataset.i].done = el.checked;
+    else if (el.dataset.input === 'cardio') dr.blocks[el.dataset.b].log.min = el.value;
     else if (el.dataset.input === 'meta') dr[el.dataset.f] = el.value;
     store.save(state);
   }
@@ -775,6 +918,7 @@
 
   root.addEventListener('change', (ev) => {
     const el = ev.target;
+    if (el.dataset.change === 'swap-keep') { ui.swapKeep = el.checked; return; }
     if (el.dataset.change === 'switch-profile') {
       state.activeId = el.value; ui.week = null; ui.swap = null; ui.editingId = null;
       if (ui.tab === 'profile') ui.tab = 'today';
