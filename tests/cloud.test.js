@@ -93,7 +93,7 @@ function bootApp(sb, mem) {
   };
   sandbox.window = sandbox; sandbox.self = sandbox;
   vm.createContext(sandbox);
-  for (const f of ['exercises', 'howto', 'generator', 'config', 'cloud', 'storage', 'app']) {
+  for (const f of ['exercises', 'howto', 'timer', 'generator', 'config', 'cloud', 'storage', 'app']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), sandbox, { filename: f + '.js' });
     if (f === 'config') Object.assign(sandbox.HT.CONFIG, { supabaseUrl: 'https://proj.supabase.co', supabaseKey: 'pk-test', syncDelayMs: 0 });
   }

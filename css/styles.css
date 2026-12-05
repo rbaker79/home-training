@@ -190,3 +190,32 @@ details summary { cursor: pointer; }
 .heightrow .inl { display: flex; align-items: center; gap: 4px; color: var(--ink); }
 .heightrow .inl input { width: 72px; margin: 0; }
 .grouplabel { font-size: .8rem; color: var(--muted); margin: 10px 0 6px; }
+
+/* ---- timers */
+.prefs { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
+.prefs label { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: .88rem; }
+.timerbtn { padding: 4px 10px; font-size: .8rem; }
+.playbtn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: .85rem; cursor: pointer; margin-left: auto; }
+.playbtn:active { background: var(--accent); color: var(--accent-ink); }
+.tb-spacer { height: 150px; }
+.timerbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 760px; z-index: 5;
+  background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, .12); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); overflow: hidden; }
+.tb-fill { position: absolute; left: 0; top: 0; height: 4px; background: var(--accent); transition: width .25s linear; }
+.timerbar.rest .tb-fill { background: var(--cardio); }
+.tb-main { display: flex; align-items: center; gap: 12px; }
+.tb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tb-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tb-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.tb-next { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-time { font-size: 2.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+.timerbar.paused .tb-time { opacity: .5; }
+.timerbar.fin .tb-time { color: var(--accent); }
+.tb-buttons { display: flex; gap: 6px; margin-top: 10px; }
+.tb-btn { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.tb-btn.wide { flex: 2; }
+.timerbar.fin .tb-buttons .btn { width: 100%; }
+.week.future { opacity: .6; border-style: dashed; }
+.feel { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.feel .btn { padding: 11px 6px; }
+details.card summary { color: var(--accent); }

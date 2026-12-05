@@ -13,6 +13,7 @@ const SHELL = [
   'css/styles.css',
   'js/exercises.js',
   'js/howto.js',
+  'js/timer.js',
   'js/generator.js',
   'js/config.js',
   'js/cloud.js',

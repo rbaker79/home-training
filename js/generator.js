@@ -308,20 +308,68 @@
     return tips;
   }
 
+  const BLOCK_WEEKS = WEEK_PLAN.length;
+  const weekObj = (days, i, extra) => Object.assign({ week: i + 1, focus: WEEK_PLAN[i].focus, note: WEEK_PLAN[i].note, days: applyWeek(days, i) }, extra);
+
+  /** A new 4-week block. Only week 1 is built unless opts.weeks asks for more; later weeks come from generateNextWeek(). */
   function generateProgram(profile, opts) {
-    const seed = (opts && opts.seed) || 1;
+    opts = opts || {};
+    const seed = opts.seed || 1;
     const rand = rng(seed);
-    const review = (opts && opts.review) || null; // result of analyze(); makes the new block build on logged history
+    const review = opts.review || null; // result of analyze(); makes the new block build on logged history
     const days = baseWeek(profile, rand, review);
+    const n = clamp(Number(opts.weeks) || 1, 1, BLOCK_WEEKS);
     return {
       changes: review ? review.changes : [],
       id: `p-${seed}-${Date.now().toString(36)}`,
       seed,
+      weekly: true,
+      blockWeeks: BLOCK_WEEKS,
       createdAt: new Date().toISOString(),
       summary: goalShares(profile),
-      weeks: WEEK_PLAN.map((wp, i) => ({ week: i + 1, focus: wp.focus, note: wp.note, days: applyWeek(days, i) })),
+      weeks: WEEK_PLAN.slice(0, n).map((_, i) => weekObj(days, i)),
       guidance: guidance(profile, days),
     };
+  }
+
+  const FEELING = {
+    easy: { adj: 1, text: 'Week felt too easy: one more set per lift.' },
+    right: { adj: 0, text: 'Week felt about right: same volume, loads move up where you earned it.' },
+    hard: { adj: -1, text: 'Week felt too hard: one fewer set per lift.' },
+  };
+
+  /** Build the next week of a block from what happened: logged sets and cardio, swaps, and how the week felt.
+   *  Returns the week object to append, or null when the block already has all its weeks. */
+  function generateNextWeek(profile, program, logs, opts) {
+    opts = opts || {};
+    const n = program.weeks.length;
+    if (n >= (program.blockWeeks || BLOCK_WEEKS)) return null;
+    const rv = analyze(profile, program, logs, { bodyweight: opts.bodyweight, now: opts.now });
+    const feel = FEELING[opts.feeling] || null;
+    const ctx = Object.assign({}, rv, {
+      setsAdj: clamp(rv.setsAdj + (feel ? feel.adj : 0), -1, 1),
+      keep: rv.keep.slice(), avoid: rv.avoid.slice(), prefer: rv.prefer.slice(),
+    });
+    // Stay with this block's exercises (progressive overload), honour swaps kept from earlier weeks.
+    const keptNamed = {};
+    program.weeks[n - 1].days.forEach((d) => d.blocks.forEach((b) => b.items.forEach((it) => {
+      if (!it.track) return;
+      if (it.swapKeep && it.swappedFrom) {
+        if (it.named) { keptNamed[it.swappedFrom] = it; ctx.prefer.push(it.swappedFrom); } // keep its slot, then put it back below
+        else { ctx.avoid.push(it.swappedFrom); ctx.prefer.push(it.id); }
+      }
+      if (!ctx.avoid.includes(it.id)) ctx.keep.push(it.id);
+    })));
+    const days = baseWeek(profile, rng((program.seed || 1) * 31 + n), ctx);
+    days.forEach((d) => d.blocks.forEach((b) => b.items.forEach((it, k) => {
+      const named = keptNamed[it.id];
+      if (named) b.items[k] = Object.assign({}, it, { id: named.id, name: named.name, note: named.note, named: true, loaded: false, target: null, swappedFrom: named.swappedFrom, swappedFromName: named.swappedFromName, swapKeep: true });
+    })));
+    const changes = (feel ? [feel.text] : []).concat(rv.changes);
+    return weekObj(days, n, {
+      changes, builtAt: new Date().toISOString(),
+      feedback: { feeling: opts.feeling || null, note: String(opts.note || '').slice(0, 300), early: !!opts.early },
+    });
   }
 
   /** Alternatives for swapping one strength exercise (same movement pattern). */
@@ -349,7 +397,7 @@
     const byId = {}; EXERCISES.forEach((x) => { byId[x.id] = x; });
 
     const planned = {};
-    if (program) program.weeks[0].days.forEach((d) => d.blocks.forEach((b) => b.items.forEach((it) => { if (it.track) planned[it.id] = it; })));
+    if (program && program.weeks.length) program.weeks[program.weeks.length - 1].days.forEach((d) => d.blocks.forEach((b) => b.items.forEach((it) => { if (it.track) planned[it.id] = it; })));
 
     // Collect history per exercise (logs are oldest first).
     const ex = {};
@@ -583,5 +631,5 @@
     return Object.assign({}, item, { id: 'named-' + slug, name: clean, named: true, note: 'Your own exercise.', loaded: false, assist: false, target: null });
   }
 
-  return { generateProgram, analyze, suggestFor, extraItem, equipmentSwapOptions, namedItem, bodyStats, cardioMachines, CARDIO_MACHINES, MACHINE_NAMES, available, alternatives, swapItem, goalShares, prescription, heartRate, hasEquipment };
+  return { generateProgram, generateNextWeek, WEEK_PLAN, BLOCK_WEEKS, analyze, suggestFor, extraItem, equipmentSwapOptions, namedItem, bodyStats, cardioMachines, CARDIO_MACHINES, MACHINE_NAMES, available, alternatives, swapItem, goalShares, prescription, heartRate, hasEquipment };
 });

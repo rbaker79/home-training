@@ -37,8 +37,8 @@ How saving works: every change is stored on the device immediately and sent to t
 ## How to use
 
 1. **Profiles** - add a profile for each person: age, height, weight, experience, main goal, other goals, days/week, session length, equipment, and any joints to go easy on. *I train at Planet Fitness* ticks the equipment most Planet Fitness clubs have; untick anything your club lacks.
-2. **Today** - shows only the next session, so you can focus on one day. *Start workout* opens it.
-3. **In a workout** - each set is pre-filled with a suggested weight and reps. Use − / + (or type) to change them to what you actually did, then tick the set. You can add or remove sets. Both the suggestion and what you did are saved. **Swap** on any lift replaces it for today (or the rest of the block): same-muscle alternatives, anything that uses a piece of equipment you pick, or an exercise you type in. Cardio shows the planned minutes: adjust to what you actually did (more or less) and tick it; cardio can also be swapped to another machine or something you name.
+2. **Today** - shows only the next session, so you can focus on one day. *Start workout* opens it. When a week is done, a short check-in (*Too easy / About right / Too hard*, plus an optional note) builds the next week.
+3. **In a workout** - each set is pre-filled with a suggested weight and reps. Use − / + (or type) to change them to what you actually did, then tick the set. You can add or remove sets. Both the suggestion and what you did are saved. Ticking a set starts a **rest timer** (the exercise's rest time; −15 / +15 / pause / skip; beeps for the last 3 seconds). Warm-up and cool-down have **Guide me**, which times each item in turn and ticks it off, and a ▶ timer on each timed item. Both can be switched off at the top of the workout. Timers keep correct time if the phone locks, and keep the screen on while running where the phone allows. **Swap** on any lift replaces it for today (or the rest of the block): same-muscle alternatives, anything that uses a piece of equipment you pick, or an exercise you type in. Cardio shows the planned minutes: adjust to what you actually did (more or less) and tick it; cardio can also be swapped to another machine or something you name.
 4. **Want to do more?** - at the bottom of a workout, ask for an extra strength, core, cardio or stretch item, or record anything else you did. Outside a workout, *Did something else?* on the Today tab logs walks, rides, classes and so on.
 5. **Week** - the whole week at a glance with days collapsed; open a day to see details, *Swap* an exercise, or start a different session. *Build a different variation* gives a fresh mix.
 6. **Progress** - weekly consistency, active minutes, suggested-vs-done for every past workout, body-weight trend, last/best load per lift, and history.
@@ -58,7 +58,7 @@ How saving works: every change is stored on the device immediately and sent to t
 | Limitations | Exercises that commonly aggravate that area are excluded. |
 | Days per week | 2-3 days: full-body sessions A/B/C. 4+ days: adds cardio-and-mobility-focused days. |
 
-Each block: week 1 learn, week 2 add reps, week 3 extra set on main lifts, week 4 deload.
+Each block: week 1 learn, week 2 add reps, week 3 extra set on main lifts, week 4 deload. **Only the current week is planned.** The next week is built when this one is done, from the logged weights and reps, cardio minutes, swaps and the check-in answer; the Week tab has *Plan week N now instead* if you want it earlier.
 
 ## How updates are generated
 

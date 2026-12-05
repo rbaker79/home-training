@@ -16,8 +16,8 @@ test('exercise ids are unique', () => {
   assert.strictEqual(new Set(EXERCISES.map((x) => x.id)).size, EXERCISES.length);
 });
 
-test('builds 4 weeks with the requested number of days', () => {
-  const prog = G.generateProgram(base, { seed: 7 });
+test('builds 4 weeks when asked, with the requested number of days', () => {
+  const prog = G.generateProgram(base, { seed: 7, weeks: 4 });
   assert.strictEqual(prog.weeks.length, 4);
   prog.weeks.forEach((w) => assert.strictEqual(w.days.length, 3));
 });
@@ -66,7 +66,7 @@ test('goals change the time split', () => {
 });
 
 test('week 3 adds sets and week 4 deloads', () => {
-  const prog = G.generateProgram(base, { seed: 7 });
+  const prog = G.generateProgram(base, { seed: 7, weeks: 4 });
   const sets = (w) => prog.weeks[w].days[0].blocks.find((b) => b.type === 'strength').items[0].sets;
   assert.strictEqual(sets(2), sets(0) + 1);
   assert.strictEqual(sets(3), sets(0) - 1);
@@ -318,4 +318,59 @@ test('falling short on cardio trims it; unticked cardio is ignored', () => {
   assert.ok(cardioMinutes(G.generateProgram(p, { seed: 7, review: short })) < cardioMinutes(prog));
   const unticked = [0, 1].map((d) => { const l = cardioLog(prog, d, (m) => 1); l.blocks.forEach((b) => { if (b.log) b.log.done = false; }); return l; });
   assert.strictEqual(G.analyze(p, prog, unticked).cardioAdj, 0);
+});
+
+// ---- one week at a time
+test('a new block builds only week 1 unless asked', () => {
+  const prog = G.generateProgram(base, { seed: 7 });
+  assert.strictEqual(prog.weeks.length, 1);
+  assert.strictEqual(prog.blockWeeks, 4);
+  assert.ok(prog.weekly);
+});
+
+test('next week is built from the week just logged', () => {
+  const prog = G.generateProgram(base, { seed: 7 });
+  const lift = firstLoaded(prog);
+  const logs = [0, 1, 2].map((d) => logFor(prog, d, () => ({ weight: 20, reps: 10, done: true })));
+  const wk2 = G.generateNextWeek(base, prog, logs, { feeling: 'right' });
+  assert.strictEqual(wk2.week, 2);
+  assert.strictEqual(wk2.focus, 'Add reps');
+  assert.strictEqual(wk2.feedback.feeling, 'right');
+  const before = allItems(prog).filter((i) => i.track).map((i) => i.id);
+  const after = wk2.days.flatMap((d) => d.blocks.flatMap((b) => b.items)).filter((i) => i.track);
+  assert.ok(after.filter((i) => before.includes(i.id)).length / after.length > 0.8, 'same exercises carry on through the block');
+  assert.ok(after.some((i) => i.id === lift.id && i.target === 22.5), 'loads move up from what was logged');
+  assert.ok(wk2.changes.some((c) => /move up|start at/.test(c)));
+});
+
+test('how the week felt changes the next week', () => {
+  const prog = G.generateProgram(base, { seed: 7 });
+  const logs = [logFor(prog, 0, () => ({ weight: 20, reps: 8, done: true }))];
+  const sets = (wk) => wk.days[0].blocks.find((b) => b.type === 'strength').items[0].sets;
+  const right = G.generateNextWeek(base, prog, logs, { feeling: 'right' });
+  assert.strictEqual(sets(G.generateNextWeek(base, prog, logs, { feeling: 'hard' })), sets(right) - 1);
+  assert.strictEqual(sets(G.generateNextWeek(base, prog, logs, { feeling: 'easy' })), sets(right) + 1);
+  assert.match(G.generateNextWeek(base, prog, logs, { feeling: 'hard' }).changes[0], /too hard/);
+});
+
+test('weeks follow the block plan and stop after week 4', () => {
+  const prog = G.generateProgram(base, { seed: 7 });
+  while (prog.weeks.length < 4) prog.weeks.push(G.generateNextWeek(base, prog, [], { feeling: 'right' }));
+  assert.deepStrictEqual(prog.weeks.map((w) => w.focus), ['Learn the moves', 'Add reps', 'Push', 'Deload']);
+  assert.strictEqual(G.generateNextWeek(base, prog, []), null);
+});
+
+test('swaps kept for the block carry into the next week, including named ones', () => {
+  const p = { ...base, equipment: base.equipment.concat('legPress') };
+  const prog = G.generateProgram(p, { seed: 7 });
+  const items = prog.weeks[0].days.flatMap((d) => d.blocks.flatMap((b) => b.items)).filter((i) => i.track);
+  const [a, b] = items;
+  Object.assign(a, G.namedItem(a, 'Hack squat'), { swappedFrom: a.id, swappedFromName: a.name, swapKeep: true });
+  const lib = byId['leg-press'];
+  const origB = b.id;
+  Object.assign(b, G.swapItem ? {} : {}, { id: 'leg-press', name: lib.name, swappedFrom: origB, swappedFromName: b.name, swapKeep: true });
+  const wk2 = G.generateNextWeek(p, prog, [], {});
+  const ids = wk2.days.flatMap((d) => d.blocks.flatMap((x) => x.items)).map((i) => i.id);
+  assert.ok(ids.includes('named-hack-squat'), 'named swap kept');
+  assert.ok(!ids.includes(origB), 'swapped-out exercise stays out');
 });

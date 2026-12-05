@@ -27,7 +27,7 @@ function boot(opts) {
   };
   sandbox.window = sandbox; sandbox.self = sandbox;
   vm.createContext(sandbox);
-  const files = ['exercises', 'howto', 'generator', 'config', 'cloud', 'storage', 'app'];
+  const files = ['exercises', 'howto', 'timer', 'generator', 'config', 'cloud', 'storage', 'app'];
   for (const f of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), sandbox, { filename: f + '.js' });
     if (f === 'config') Object.assign(sandbox.HT.CONFIG, { supabaseUrl: '', supabaseKey: '' }, opts.config); // device-only unless a test asks for cloud
@@ -35,7 +35,8 @@ function boot(opts) {
   const click = (data) => { const el = { dataset: data }; listeners.click({ target: Object.assign(el, { closest: () => el }) }); };
   const submit = (kind, data) => listeners.submit({ preventDefault() {}, target: { dataset: { form: kind }, data } });
   const state = () => JSON.parse(mem['homeTraining.v1']);
-  return { app, listeners, click, submit, state, mem };
+  const tick = () => sandbox.HT.tickTimer();
+  return { app, listeners, click, submit, state, mem, tick };
 }
 
 const profileData = (name, extra) => Object.assign({
@@ -212,4 +213,105 @@ test('height, Planet Fitness, swaps and cardio logging', () => {
   t.click({ action: 'tab', tab: 'progress' });
   assert.match(t.app.innerHTML, new RegExp('did ' + (planned - 3) + ' of ' + planned + ' min'));
   assert.match(t.app.innerHTML, /\(for /);
+});
+
+test('existing 4-week programs keep weeks in progress and drop untouched future weeks', () => {
+  const G = require('../js/generator.js');
+  const p = { id: 'p1', name: 'Rob', age: 50, weight: 190, units: 'lb', experience: 'beginner', primaryGoal: 'mobility', otherGoals: [], daysPerWeek: 3, sessionMin: 45, equipment: ['dumbbells'], limitations: [] };
+  const prog = G.generateProgram(p, { seed: 3, weeks: 4 });
+  delete prog.weekly; delete prog.blockWeeks; // as saved by the earlier version
+  const log = (w, d) => ({ id: 'l' + w + d, profileId: 'p1', programId: prog.id, date: '2030-01-0' + (d + 1), week: w, day: d, name: 'x', minutes: 45, blocks: [] });
+  const old = { profiles: [p], activeId: 'p1', programs: { p1: prog }, logs: [log(0, 0), log(0, 1), log(0, 2), log(1, 0)], bodyweight: [], drafts: {} };
+  const week2Before = JSON.stringify(prog.weeks[1]);
+  const t = boot({ mem: { 'homeTraining.v1': JSON.stringify(old) } });
+  const after = t.state().programs.p1;
+  assert.strictEqual(after.weeks.length, 2, 'weeks 1-2 have logs and stay; 3-4 were untouched and go');
+  assert.strictEqual(JSON.stringify(after.weeks[1]), week2Before, 'the week in progress is not changed');
+  assert.ok(after.weekly);
+  t.click({ action: 'tab', tab: 'program' });
+  assert.match(t.app.innerHTML, /Not planned yet/);
+});
+
+test('one week at a time: check-in builds the next week, or plan ahead on request', () => {
+  const t = boot();
+  t.submit('profile', profileData('Rob', { primaryGoal: 'strength', limitations: [] }));
+  const pid = t.state().activeId; const prog = () => t.state().programs[pid];
+  assert.strictEqual(prog().weeks.length, 1);
+
+  // Week view: future weeks are placeholders; planning ahead is optional
+  t.click({ action: 'tab', tab: 'program' });
+  t.click({ action: 'week', week: '2' });
+  assert.match(t.app.innerHTML, /Week 3 isn't planned yet/);
+  assert.match(t.app.innerHTML, /Plan week 2 first/);
+  t.click({ action: 'week', week: '1' });
+  assert.match(t.app.innerHTML, /Plan week 2 now instead/);
+
+  // Log all of week 1, then the check-in appears instead of week 2
+  t.click({ action: 'tab', tab: 'today' });
+  for (let d = 0; d < 3; d++) { t.click({ action: 'start', week: '0', day: String(d) }); t.click({ action: 'finish' }); }
+  assert.match(t.app.innerHTML, /How did week 1 feel\?/);
+  assert.match(t.app.innerHTML, /3 of 3 sessions logged/);
+  t.click({ action: 'next-week', feel: 'hard' });
+  assert.strictEqual(prog().weeks.length, 2);
+  assert.strictEqual(prog().weeks[1].feedback.feeling, 'hard');
+  assert.match(t.app.innerHTML, /(Today|Next up) · Week 2 · Day 1 of 3/);
+  t.click({ action: 'tab', tab: 'program' });
+  assert.match(t.app.innerHTML, /it felt too hard/);
+  assert.match(t.app.innerHTML, /What changed for week 2/);
+
+  // Plan ahead on request
+  t.click({ action: 'week', week: '2' });
+  t.click({ action: 'plan-ahead' });
+  assert.strictEqual(prog().weeks.length, 3);
+  assert.strictEqual(prog().weeks[2].feedback.early, true);
+});
+
+test('timers: rest after each set, guided warm-up ticks items off, settings respected', () => {
+  let clock = 1e12;
+  const t = boot({ config: { now: () => clock } });
+  t.submit('profile', profileData('Rob', { primaryGoal: 'strength', limitations: [] }));
+  const pid = t.state().activeId;
+  const draft = () => t.state().drafts[pid];
+  t.click({ action: 'start', week: '0', day: '0' });
+  assert.match(t.app.innerHTML, /Guide me · \d+ min/);
+  assert.match(t.app.innerHTML, /data-action="timer-item"/);
+
+  // Rest timer starts when a set is ticked, with the exercise's rest time
+  const si = draft().blocks.findIndex((b) => b.type === 'strength');
+  const lift = draft().blocks[si].items[0];
+  t.click({ action: 'set-done', b: String(si), i: '0', s: '0' });
+  assert.match(t.app.innerHTML, /class="timerbar rest/);
+  const mm = `${Math.floor(lift.rest / 60)}:${String(lift.rest % 60).padStart(2, '0')}`;
+  assert.ok(t.app.innerHTML.includes(`id="tb-time">${mm}<`), 'shows ' + mm);
+  assert.match(t.app.innerHTML, new RegExp('Next: ' + lift.name.replace(/[()]/g, '.') + ' - set 2 of'));
+  t.click({ action: 'timer-add', sec: '15' });
+  t.click({ action: 'timer-pause' });
+  assert.match(t.app.innerHTML, /Resume/);
+  t.click({ action: 'timer-stop' });
+  assert.doesNotMatch(t.app.innerHTML, /class="timerbar/);
+
+  // Turn the auto rest timer off
+  t.listeners.change({ target: { dataset: { change: 'pref', pref: 'autoRest' }, checked: false } });
+  t.click({ action: 'set-done', b: String(si), i: '0', s: '1' });
+  assert.doesNotMatch(t.app.innerHTML, /class="timerbar/);
+  assert.strictEqual(t.state().prefs.autoRest, false);
+
+  // Guided warm-up: each step ticks its item when it ends
+  const wi = draft().blocks.findIndex((b) => b.type === 'warmup');
+  const n = draft().blocks[wi].items.length;
+  t.click({ action: 'timer-guided', b: String(wi) });
+  assert.match(t.app.innerHTML, /Warm-up · 1 of/);
+  clock += 125 * 1000; t.tick(); // first step is 2 min
+  assert.strictEqual(draft().blocks[wi].items[0].done, true);
+  assert.match(t.app.innerHTML, /Warm-up · 2 of/);
+  clock += 60 * 60 * 1000; t.tick(); // phone locked for an hour
+  assert.ok(draft().blocks[wi].items.every((it) => it.done), 'all ' + n + ' warm-up items ticked');
+  assert.match(t.app.innerHTML, /Warm-up done/);
+
+  // The timer survives the app being closed and reopened
+  t.click({ action: 'timer-item', b: String(wi), i: '0' });
+  const t2 = boot({ mem: t.mem, config: { now: () => clock } });
+  assert.match(t2.app.innerHTML, /class="timerbar item/);
+  t2.click({ action: 'finish' });
+  assert.doesNotMatch(t2.app.innerHTML, /class="timerbar/);
 });

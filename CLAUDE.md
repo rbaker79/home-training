@@ -12,7 +12,8 @@ Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. 
 ## Code map
 - `js/exercises.js` - exercise library + EQUIPMENT / LIMITATIONS / GOALS lists. One `e(...)` line per exercise.
 - `js/howto.js` - how-to content per exercise id (`muscles`, `steps`, `watch`). A test fails if an exercise has no entry.
-- `js/generator.js` - pure logic (no DOM). `analyze(profile, program, logs, {bodyweight})` reviews a profile's logs and returns per-exercise suggestions, notes and `keep/avoid/prefer/targets`; pass it as `generateProgram(profile, {seed, review})` to build the next block from history. `generateProgram(profile, {seed})` returns `{ weeks: [{ days: [{ blocks: [{ type, items }] }] }], guidance }`.
+- `js/generator.js` - pure logic (no DOM). `analyze(profile, program, logs, {bodyweight})` reviews a profile's logs and returns per-exercise suggestions, notes and `keep/avoid/prefer/targets`; pass it as `generateProgram(profile, {seed, review})` to build the next block from history. Programs are built **one week at a time**: `generateProgram(profile, {seed, review, weeks})` builds week 1 only by default (`weekly: true`, `blockWeeks: 4`); `generateNextWeek(profile, program, logs, {feeling, note, bodyweight})` builds the next week from logs, kept swaps and the weekly check-in (`easy/right/hard` -> sets ±1). Never rebuild a week that has a logged session or a workout in progress. `generateProgram(profile, {seed})` returns `{ weeks: [{ days: [{ blocks: [{ type, items }] }] }], guidance }`.
+- `js/timer.js` - `createTimer({now, onSegmentEnd, onSegmentStart, onDone, onChange})`: segment countdown kept as an end timestamp (survives lock/reload via `serialize()/restore()`), and `doseSegments()` turning "45 sec / side" etc. into steps. Used for rest (auto on set tick), guided warm-up/cool-down and single-item timers. Saved per profile in localStorage `homeTraining.timer.<profileId>`, not synced.
 - `js/config.js` - Supabase URL + publishable key. Empty = device-only mode with no sign-in.
 - `js/cloud.js` - `createCloud({url, key, fetch, storage})`: Supabase auth (email/password) and one-row-per-account storage over plain fetch, no library.
 - `supabase/schema.sql` - the `app_state` table, row level security and grants. Run once in the Supabase SQL editor.
@@ -23,6 +24,8 @@ Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. 
 - `tests/` - `offline.test.js` (service worker, manifest, icons), `cloud.test.js` + `fake-supabase.js` (accounts and sync against an in-memory stand-in), `generator.test.js` (program rules, progress review, how-to coverage), `ui-smoke.test.js`.
 
 ## Data notes
+- `normalizePrograms()` in app.js is a one-time update for programs from before weekly planning: keeps weeks with logs or a workout in progress, drops untouched future weeks.
+- `state.prefs`: `{ autoRest, sound }` (missing = on).
 - Profile: `heightCm` (optional) + `weight`/`units` give `bodyStats()` -> BMI, used in `lowImpactOnly`, `effectiveLevel`, cardio share and guidance.
 - Equipment entries have `group` (free / cardio / machine) and `pf` (typical Planet Fitness). Exercises may have `iso` (picked after compound moves) and `assist` (weight helps; progress = less weight).
 - Workout cardio blocks carry `log: { sugMin, min, done }` (planned vs. done minutes); extra cardio is its own block with `extra: true`. `analyze()` returns `cardioAdj`/`cardio` from these.
@@ -40,7 +43,6 @@ Served by GitHub Pages from the `main` branch root of `rbaker79/home-training`. 
 - Exercise safety rules live in `available()` in generator.js (equipment, level, limitations, impact). New rules need a test.
 
 ## Ideas for next steps
-- Rest timer between sets
 - Illustrations or curated demo videos per exercise (today: text steps + YouTube search link + user-saved link in `state.videos`)
 - Auto-suggest next load from the last logged session
 - Per-day scheduling (assign days to weekdays) and reminders

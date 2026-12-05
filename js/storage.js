@@ -2,12 +2,12 @@
  * its own key so two accounts on one computer never mix; cloud saving is layered on top in app.js.
  * State shape:
  *   { profiles: [], activeId, programs: { [profileId]: program }, logs: [], bodyweight: [],
- *     drafts: { [profileId]: workoutInProgress }, videos: { [exerciseId]: url }, updatedAt }
+ *     drafts: { [profileId]: workoutInProgress }, videos: { [exerciseId]: url }, prefs: { autoRest, sound }, updatedAt }
  *   A logged set keeps both the suggestion and what was done: { sugWeight, sugReps, weight, reps, done }
  */
 (function (root) {
   const KEY = 'homeTraining.v1';
-  const empty = () => ({ profiles: [], activeId: null, programs: {}, logs: [], bodyweight: [], drafts: {}, videos: {}, updatedAt: null });
+  const empty = () => ({ profiles: [], activeId: null, programs: {}, logs: [], bodyweight: [], drafts: {}, videos: {}, prefs: {}, updatedAt: null });
   let scope = ''; // '' = this device only; otherwise the signed-in account id
   const keyFor = (s) => (s ? `${KEY}.u.${s}` : KEY);
 
