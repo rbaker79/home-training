@@ -18,6 +18,7 @@ const SHELL = [
   'js/config.js',
   'js/cloud.js',
   'js/storage.js',
+  'js/health.js',
   'js/app.js',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',

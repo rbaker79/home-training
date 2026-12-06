@@ -449,6 +449,58 @@
   const timedBlock = (b) => b.type === 'warmup' || b.type === 'mobility';
   const blockSegs = (b, bi) => b.items.flatMap((it, ii) => (it.done ? [] : HT.doseSegments(it.name, it.dose, { b: bi, i: ii })));
 
+  // ---------- Apple Health (through the Shortcuts app; see js/health.js)
+  const healthOn = () => !!(state.prefs && state.prefs.health);
+  function openUrl(u) { ui.lastUrl = u; if (cfg.openUrl) return cfg.openUrl(u); try { if (typeof location !== 'undefined' && location.assign) location.assign(u); } catch (e) { /* ignore */ } }
+  const healthBtn = (l, big) => !healthOn() ? '' : l.healthSentAt
+    ? `<span class="healthsent">✓ Saved to Health <button class="link" data-action="health-send" data-id="${l.id}">again</button></span>`
+    : `<button class="${big ? 'btn healthbtn' : 'link'}" data-action="health-send" data-id="${l.id}">${big ? '♥ Save to Apple Health' : 'Save to Health'}</button>`;
+
+  function weightFromHealth() {
+    if (!healthOn()) return '';
+    if (!ui.awaitWeight) return `<p class="muted small"><button class="link" data-action="health-weight">Get my latest weight from Apple Health</button></p>`;
+    return `<div class="healthpaste">
+      <p class="small">The shortcut copied your latest weight. Come back here and tap Paste.</p>
+      <div class="actions"><button class="btn small" data-action="health-paste">Paste weight from Health</button>
+      <button class="link" data-action="health-cancel">Cancel</button></div>
+      ${ui.weightManual ? `<form data-form="health-weight-text" class="inline2"><input name="text" placeholder="Long-press here and Paste" autocomplete="off" aria-label="Weight from Health"><button class="btn small">Use it</button></form>` : ''}
+      ${ui.healthMsg ? `<p class="notice bad">${h(ui.healthMsg)}</p>` : ''}
+    </div>`;
+  }
+  function useHealthWeight(text) {
+    const p = profile(); const v = HT.HEALTH.parseWeight(text, p.units);
+    if (v == null) { ui.healthMsg = `Couldn't find a weight in "${String(text || '').slice(0, 40)}". Run the shortcut again, or type it in above.`; ui.weightManual = true; return render(); }
+    state.bodyweight = state.bodyweight.filter((b) => !(b.profileId === p.id && b.date === today()));
+    state.bodyweight.push({ profileId: p.id, date: today(), value: v, source: 'health' });
+    p.weight = v; ui.awaitWeight = false; ui.weightManual = false; ui.healthMsg = '';
+    commit();
+  }
+
+  function healthCard() {
+    const on = healthOn();
+    return `<section class="card"><h2>Apple Health</h2>
+      <p class="muted small">Send finished workouts to Apple Health (they count toward your Activity rings) and bring your latest weight in. This works through two shortcuts each person sets up once on their iPhone in Apple's Shortcuts app.</p>
+      <label class="keep"><input type="checkbox" data-change="pref" data-pref="health" ${on ? 'checked' : ''}> Show Apple Health buttons on this account</label>
+      <details class="setup" ${on ? '' : 'open'}><summary>Set up the shortcuts (about 5 minutes)</summary>
+        <p class="small"><strong>1. "${HT.HEALTH.SAVE_SHORTCUT}"</strong> - saves a workout</p>
+        <ol class="steps small">
+          <li>Open <strong>Shortcuts</strong>, tap <strong>+</strong>, and name the shortcut exactly <strong>${HT.HEALTH.SAVE_SHORTCUT}</strong>.</li>
+          <li>Add the action <strong>Get Dictionary from Input</strong> (input: <em>Shortcut Input</em>).</li>
+          <li>Add <strong>Log Workout</strong>. Set Type to <em>Traditional Strength Training</em>.</li>
+          <li>For each field, tap it, choose <em>Select Variable</em>, tap the <em>Dictionary</em>, then choose <em>Get Value for Key</em>: <strong>Date</strong> → <code>start</code>, <strong>Duration</strong> → <code>minutes</code> (unit: minutes), <strong>Calories</strong> → <code>calories</code>, <strong>Distance</strong> → <code>distance</code>.</li>
+          <li>Tap <strong>Done</strong>. The first time it runs, allow Shortcuts to write workouts to Health.</li>
+        </ol>
+        <p class="small"><strong>2. "${HT.HEALTH.WEIGHT_SHORTCUT}"</strong> - reads your weight</p>
+        <ol class="steps small">
+          <li>New shortcut named exactly <strong>${HT.HEALTH.WEIGHT_SHORTCUT}</strong>.</li>
+          <li>Add <strong>Find Health Samples</strong>: Type <em>Weight</em>, Sort by <em>Start Date</em>, Order <em>Latest First</em>, Limit <em>1</em>.</li>
+          <li>Add <strong>Copy to Clipboard</strong>. Tap Done, and allow Health access on the first run.</li>
+        </ol>
+        <p class="muted small">Calories are an estimate from time, body weight and how much was cardio. Names must match exactly, including capitals.</p>
+      </details>
+    </section>`;
+  }
+
   // ---------- views
   let timerProfile = null;
   function render() {
@@ -483,6 +535,7 @@
     const doneCard = importCard() + (doneToday.length ? `<section class="card donecard">
         <h2>Done for today</h2>
         <p>${doneToday.map((l) => h(l.name)).join(', ')} logged. Recovery is part of the plan.</p>
+        ${healthOn() ? `<div class="healthrow">${doneToday.map((l) => `<div>${doneToday.length > 1 ? `<span class="small">${h(l.name)}: </span>` : ''}${healthBtn(l, true)}</div>`).join('')}</div>` : ''}
         <p class="muted small">Want more? You can start the next session early, or log anything else you did below.</p>
       </section>` : '');
     if (!nx && prog.weeks.length < blockWeeks(prog)) return doneCard + weekReviewCard(prog) + activityCard();
@@ -816,6 +869,7 @@
           <input type="number" name="value" step="any" min="1" placeholder="${h(p.units)}" required aria-label="Weight">
           <button class="btn small">Add</button>
         </form>
+        ${weightFromHealth()}
       </section>
       <section class="card">
         <h2>Lifts</h2>
@@ -833,7 +887,8 @@
             const done = it.sets.filter((s) => s.done); const s0 = it.sets[0] || {};
             const fmt = (w, r) => `${w !== '' && w != null && Number(w) ? h(w) + ' × ' : ''}${h(r === '' || r == null ? '-' : r)}`;
             return `<li>${h(it.name)}${it.swappedFromName ? ` <span class="muted">(for ${h(it.swappedFromName)})</span>` : ''}${it.extra ? ' <span class="badge">extra</span>' : ''}: ${done.length ? `did ${done.map((s) => fmt(s.weight, s.reps)).join(', ')}` : 'skipped'}${s0.sugReps !== undefined && s0.sugReps !== '' ? ` <span class="muted">(suggested ${it.sets.length} sets of ${fmt(s0.sugWeight, s0.sugReps)})</span>` : ''}</li>`;
-          }).join('')}</ul></details>` : ''}</div>
+          }).join('')}</ul></details>` : ''}
+          ${healthOn() ? `<div class="small">${healthBtn(l, false)}</div>` : ''}</div>
           <button class="link" data-action="del-log" data-id="${l.id}">${ui.confirm === 'log-' + l.id ? 'Confirm' : 'Delete'}</button></li>`).join('')}</ul>` : `<p class="muted">Nothing logged yet.</p>`}
       </section>`;
   }
@@ -849,6 +904,7 @@
         <button class="btn" data-action="new-profile">Add a profile</button>
       </section>
       ${accountCard()}
+      ${healthCard()}
       <section class="card"><h2>Backup</h2>
         <p class="muted small">${auth.mode === 'in' ? 'Your data is saved to your account. You can also export a backup file.' : 'Your data is stored in this browser only. Export a backup file now and then, or to move to another device.'}</p>
         <div class="actions"><button class="btn ghost" data-action="export">Export data</button>
@@ -918,6 +974,7 @@
     const rv = review();
     state.drafts = state.drafts || {};
     state.drafts[state.activeId] = {
+      startedAt: nowMs(),
       profileId: state.activeId, programId: prog.id, week: w, day: d, name: day.name, minutes: day.minutes, rpe: '', notes: '',
       blocks: day.blocks.map((b) => Object.assign({ title: b.title, type: b.type, note: b.note, items: b.items.map((it) => draftItem(it, rv)) },
         b.type === 'cardio' ? { log: { sugMin: b.minutes, min: b.minutes, done: false } } : {})),
@@ -960,6 +1017,17 @@
     'timer-add': (el) => { timer.add(Number(el.dataset.sec)); lastCue = null; render(); },
     'timer-skip': () => { timer.skip(); tickTimer(); render(); },
     'timer-stop': () => { stopTimer(); render(); },
+    'health-send': (el) => {
+      const l = state.logs.find((x) => x.id === el.dataset.id); if (!l) return;
+      l.healthSentAt = new Date().toISOString(); store.save(state); render();
+      openUrl(HT.HEALTH.saveWorkoutUrl(l, profile()));
+    },
+    'health-weight': () => { ui.awaitWeight = true; ui.weightManual = false; ui.healthMsg = ''; render(); openUrl(HT.HEALTH.weightUrl()); },
+    'health-cancel': () => { ui.awaitWeight = false; ui.weightManual = false; ui.healthMsg = ''; render(); },
+    'health-paste': async () => {
+      try { useHealthWeight(await navigator.clipboard.readText()); }
+      catch (e) { ui.weightManual = true; ui.healthMsg = ''; render(); }
+    },
     'next-week': (el) => {
       const note = root.querySelector && root.querySelector('#weeknote') ? root.querySelector('#weeknote').value : '';
       addNextWeek({ feeling: el.dataset.feel, note, early: !!ui.reviewEarly }); ui.tab = 'today'; commit(); window.scrollTo(0, 0);
@@ -1009,7 +1077,7 @@
       const doneCardio = cardioBlocks.filter((b) => b.log.done).reduce((a, b) => a + (Number(b.log.min) || 0), 0);
       const extraOther = dr.blocks.filter((b) => !b.log).flatMap((b) => b.items).filter((it) => it.extra).reduce((a, it) => a + (Number(it.minutes) || (it.sets ? it.sets.length * 2 : Number(it.setsDone) * 2 || 0)), 0);
       dr.blocks.forEach((b) => b.items.forEach((it) => { delete it.tip; }));
-      state.logs.push(Object.assign({ id: uid(), date: today() }, dr, { minutes: Math.max(0, dr.minutes - plannedCardio + doneCardio + extraOther) }));
+      state.logs.push(Object.assign({ id: uid(), date: today() }, dr, { finishedAt: nowMs(), minutes: Math.max(0, dr.minutes - plannedCardio + doneCardio + extraOther) }));
       delete state.drafts[state.activeId]; stopTimer(); ui.tab = 'today'; ui.week = null; ui.flash = ''; commit(); window.scrollTo(0, 0);
     },
     discard: () => { if (ui.confirm !== 'discard') { ui.confirm = 'discard'; return render(); } delete state.drafts[state.activeId]; stopTimer(); ui.confirm = null; ui.tab = 'today'; commit(); },
@@ -1088,6 +1156,7 @@
       else if (/^https:\/\//i.test(url)) state.videos[fd.get('id')] = url;
       commit();
     }
+    if (form.dataset.form === 'health-weight-text') return useHealthWeight(fd.get('text'));
     if (form.dataset.form === 'activity') {
       state.logs.push({ id: uid(), kind: 'activity', profileId: state.activeId, programId: null, date: today(),
         name: String(fd.get('name')).trim(), minutes: Number(fd.get('minutes')) || 0, notes: String(fd.get('notes') || '').trim(), blocks: [] });

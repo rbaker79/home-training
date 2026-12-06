@@ -27,7 +27,7 @@ function boot(opts) {
   };
   sandbox.window = sandbox; sandbox.self = sandbox;
   vm.createContext(sandbox);
-  const files = ['exercises', 'howto', 'timer', 'generator', 'config', 'cloud', 'storage', 'app'];
+  const files = ['exercises', 'howto', 'timer', 'generator', 'config', 'cloud', 'storage', 'health', 'app'];
   for (const f of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), sandbox, { filename: f + '.js' });
     if (f === 'config') Object.assign(sandbox.HT.CONFIG, { supabaseUrl: '', supabaseKey: '' }, opts.config); // device-only unless a test asks for cloud
@@ -314,4 +314,39 @@ test('timers: rest after each set, guided warm-up ticks items off, settings resp
   assert.match(t2.app.innerHTML, /class="timerbar item/);
   t2.click({ action: 'finish' });
   assert.doesNotMatch(t2.app.innerHTML, /class="timerbar/);
+});
+
+test('Apple Health: off until switched on, then save workouts and bring in weight', () => {
+  let clock = new Date(2030, 0, 1, 9, 0).getTime();
+  const t = boot({ config: { now: () => clock } });
+  t.submit('profile', profileData('Rob'));
+  t.click({ action: 'start', week: '0', day: '0' });
+  clock += 47 * 60000;
+  t.click({ action: 'finish' });
+  assert.doesNotMatch(t.app.innerHTML, /Save to Apple Health/, 'hidden until set up');
+
+  t.click({ action: 'tab', tab: 'profile' });
+  assert.match(t.app.innerHTML, /Training to Health/);
+  t.listeners.change({ target: { dataset: { change: 'pref', pref: 'health' }, checked: true } });
+  t.click({ action: 'tab', tab: 'today' });
+  assert.match(t.app.innerHTML, /Save to Apple Health/);
+  const log = t.state().logs[0];
+  assert.strictEqual(log.finishedAt - log.startedAt, 47 * 60000);
+  t.click({ action: 'health-send', id: log.id });
+  assert.ok(t.state().logs[0].healthSentAt);
+  assert.match(t.app.innerHTML, /Saved to Health/);
+
+  t.click({ action: 'tab', tab: 'progress' });
+  t.click({ action: 'health-weight' });
+  assert.match(t.app.innerHTML, /Paste weight from Health/);
+  t.click({ action: 'health-paste' }); // no clipboard access here -> paste box
+  return new Promise((r) => setTimeout(r, 0)).then(() => {
+    assert.match(t.app.innerHTML, /Long-press here and Paste/);
+    t.submit('health-weight-text', { text: '91 kg' });
+    const bw = t.state().bodyweight.filter((b) => b.source === 'health');
+    assert.strictEqual(bw.length, 1);
+    assert.strictEqual(bw[0].value, 200.6);
+    assert.strictEqual(t.state().profiles[0].weight, 200.6);
+    assert.doesNotMatch(t.app.innerHTML, /Paste weight from Health/);
+  });
 });

@@ -219,3 +219,11 @@ details summary { cursor: pointer; }
 .feel { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
 .feel .btn { padding: 11px 6px; }
 details.card summary { color: var(--accent); }
+
+/* ---- Apple Health */
+.healthrow { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.btn.healthbtn { background: #fff; color: #d6274a; border-color: #f2b8c4; }
+.healthsent { color: var(--accent); font-weight: 600; font-size: .9rem; }
+.healthpaste { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.setup { margin-top: 10px; } .setup summary { color: var(--accent); font-weight: 600; }
+.setup .steps { margin: 6px 0 12px; } .setup code { background: var(--bg); padding: 0 4px; border-radius: 4px; }

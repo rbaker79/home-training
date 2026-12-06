@@ -12,6 +12,15 @@ Builds a 4-week at-home exercise program from a profile (age, weight, goals, equ
 
 After the first open it works with no signal: workouts are saved on the phone and sent to your account when you are back online. Sign-in itself needs a connection. Updates pushed to GitHub appear the next time the app is opened online.
 
+## Apple Health
+
+Web apps can't use Apple Health directly, so the app goes through Apple's Shortcuts app. Each person sets up two shortcuts once on their iPhone; step-by-step instructions are in the app under **Profiles → Apple Health**, where the Health buttons are also switched on.
+
+- **Training to Health** - after *Save workout*, tap *Save to Apple Health*. The workout (start time, minutes, estimated calories) is logged in Health and counts toward Activity rings.
+- **Training Weight** - on the Progress tab, *Get my latest weight from Apple Health* runs the shortcut, which copies your latest weight; come back and tap *Paste weight from Health*.
+
+Calories are an estimate (about 3.5 METs for lifting and 5 for cardio, from your body weight). Saving to Health is a tap each time; a web app can't do it in the background.
+
 ## Run it
 
 - **Simplest:** double-click `index.html`.
