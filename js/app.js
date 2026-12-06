@@ -485,9 +485,10 @@
         <p class="small"><strong>1. "${HT.HEALTH.SAVE_SHORTCUT}"</strong> - saves a workout</p>
         <ol class="steps small">
           <li>Open <strong>Shortcuts</strong>, tap <strong>+</strong>, and name the shortcut exactly <strong>${HT.HEALTH.SAVE_SHORTCUT}</strong>.</li>
-          <li>Add the action <strong>Get Dictionary from Input</strong> (input: <em>Shortcut Input</em>).</li>
-          <li>Add <strong>Log Workout</strong>. Set Type to <em>Traditional Strength Training</em>.</li>
-          <li>For each field, tap it, choose <em>Select Variable</em>, tap the <em>Dictionary</em>, then choose <em>Get Value for Key</em>: <strong>Date</strong> → <code>start</code>, <strong>Duration</strong> → <code>minutes</code> (unit: minutes), <strong>Calories</strong> → <code>calories</code>, <strong>Distance</strong> → <code>distance</code>.</li>
+          <li>Add <strong>Get Dictionary from Input</strong> (input: <em>Shortcut Input</em>).</li>
+          <li>Add <strong>Get Dictionary Value</strong> three times, one under the other. In each, tap <em>Key</em> and type: <code>minutes</code>, then <code>calories</code>, then <code>start</code>.</li>
+          <li>Add <strong>Log Workout</strong> last (drag it to the bottom). Set the type to <em>Traditional Strength Training</em>, then tap the <strong>›</strong> arrow to show its fields.</li>
+          <li><strong>Duration</strong>: tap the number, choose <em>Select Variable</em>, then tap the <em>minutes</em> action above (keep the unit as minutes). <strong>Calories</strong>: same, tap the <em>calories</em> action. <strong>Date</strong>: same, tap the <em>start</em> action. <strong>Distance</strong>: type <code>0</code>.</li>
           <li>Tap <strong>Done</strong>. The first time it runs, allow Shortcuts to write workouts to Health.</li>
         </ol>
         <p class="small"><strong>2. "${HT.HEALTH.WEIGHT_SHORTCUT}"</strong> - reads your weight</p>
